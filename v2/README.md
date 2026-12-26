@@ -20,6 +20,7 @@ Open the one-use URL from the terminal. The bootstrap credential is exchanged fo
 | --- | --- | --- |
 | Commands and startup | `cmd/mindweaver`, `internal/app/app.go` | `serve` owns the Vault. The stdio MCP process opens only its configured context directory. |
 | Project memory | `internal/contexts`, `internal/store/sqlite/contexts.go` | HTTP and MCP share one service. Every update checks the last observed revision or turn. |
+| Codex handoffs | `internal/app/codex*.go`, `internal/handoff`, `internal/store/sqlite/codex.go` | Project hooks receive bounded JSON. The handoff service selects a task and extracts short checkpoints. SQLite consumes the pending turn and advances its revision in one transaction. |
 | Client adapters | `internal/app/api.go`, `api_contexts.go`, `mcp.go`, `mcp_tools.go` | Keep the route and tool catalogs explicit. HTTP requests use loopback session and CSRF checks. |
 | Embedded workspace | `internal/webui/static`, `internal/webui/webui.go` | Go serves one hashed script and one stylesheet. The browser never receives a filesystem directory. |
 | Document ingestion | `internal/workbench`, `internal/ingest`, `internal/blob`, `internal/app/worker.go` | Persist the job before work starts. Only an activated revision can be searched. |
@@ -75,6 +76,7 @@ On macOS the workspace reports `backupAvailable: false`. Stop the service and al
 | `make test` | Uncached full suite with native fuzz targets, Mach-O build checks and dependency inventory |
 | `make test-mac-package` | Build and unpack the ZIP, check file names and digests, then start and cleanly stop twice under a disposable home |
 | `make test-codex` | Two temporary Codex threads explicitly call MCP tools. No model call is made. Set `MW_CODEX` for a custom executable. |
+| `make test-handoff` | Four ephemeral Codex sessions use a loopback Responses fixture. The test checks the installed commands before launching each turn with an isolated profile. Requires a Codex CLI with project hooks. |
 | `make verify` | Toolchain, formatting, module verification, full tests, vet and both binaries |
 | `make verify-standalone` | Repeat verification on the exact tracked files extracted by Git from a clean commit |
 

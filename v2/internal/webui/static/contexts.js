@@ -2,7 +2,7 @@
 
 function createContextPanel({ byId: el, api, actionButton, showToast }) {
   const kinds = { note: "笔记", constraint: "约束", decision: "决策", handoff: "交接", source: "资料摘录" };
-  const origins = { mcp: "MCP", web: "手动", ollama: "Ollama" };
+  const origins = { mcp: "MCP", web: "手动", ollama: "Ollama", codex: "Codex 自动交接" };
   const request = (path, data, method = "POST") => api("/api/v1/contexts" + path, {
     method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
   });
@@ -24,6 +24,7 @@ function createContextPanel({ byId: el, api, actionButton, showToast }) {
   let cursor = 0;
   let filter = "";
   let preview = false;
+  let handoffs = false;
 
   function edit(entry, kind = "note", name = "", text = "") {
     if (saving) return;
@@ -34,7 +35,9 @@ function createContextPanel({ byId: el, api, actionButton, showToast }) {
     el("entry-kind").value = entry ? entry.kind : kind;
     el("entry-text").value = entry ? entry.text : text;
     el("entry-pin").checked = !!entry?.pinned;
-    el("entry-note").textContent = kind === "source"
+    el("entry-note").textContent = entry?.origin === "codex"
+      ? "手动修改后，Codex 仍能恢复这条交接，但会暂停自动更新，保留你的修改。"
+      : kind === "source"
       ? "摘录会独立保存。删除原资料不会删除摘录。请先核对内容。"
       : "保存后，连接此项目的 MCP 客户端可以读取这条记忆。";
     el("entry-status").textContent = text.length > 4096 ? "请先将内容整理到 4096 字以内。" : "";
@@ -47,13 +50,52 @@ function createContextPanel({ byId: el, api, actionButton, showToast }) {
     edit(null, kind, name, text);
   }
 
+  async function complete(entry, button) {
+    button.disabled = true;
+    try {
+      await request("", { name: entry.name, text: entry.text.replace(/^[^\n]+/, "状态 已完成"),
+        kind: "handoff", pinned: entry.pinned, expectedRevision: entry.revision }, "PUT");
+      await list(preview);
+    } catch (error) {
+      showToast(error);
+    } finally { button.disabled = false; }
+  }
+
+  function handoffBody(text, title, closed) {
+    const body = node("div", "", "context-body handoff-fields");
+    for (const line of text.split("\n")) {
+      const split = line.indexOf(" ");
+      const key = line.slice(0, split);
+      const value = line.slice(split + 1);
+      if (!line || (key === "目标" && value === title)) continue;
+      if (split < 1) {
+        body.append(node("div", line));
+        continue;
+      }
+      const next = key === "下一步";
+      const row = node("div", "", "handoff-row" + (next && !closed ? " handoff-next" : ""));
+      row.append(node("span", next && closed ? "原计划" : key), node("span", value));
+      body.append(row);
+    }
+    return body;
+  }
+
   function entryNode(entry) {
     const item = node("li", "");
     const header = node("div", "", "context-byline");
-    header.append(node("span", (entry.pinned ? "置顶 · " : "") + kinds[entry.kind], "context-kind"),
+    const state = entry.kind === "handoff" && /^状态[ \t　:：]+(进行中|阻塞|已完成)(?:\r?\n|$)/.exec(entry.text);
+    const automatic = state && entry.origin === "codex";
+    const title = automatic ? entry.name.replace(/^交接\//, "") : entry.name;
+    const badge = state ? "交接 · " + state[1] : kinds[entry.kind];
+    const color = state && state[1] === "阻塞" ? " blocked" : state && state[1] === "已完成" ? " closed" : "";
+    header.append(node("span", (entry.pinned ? "置顶 · " : "") + badge, "context-kind" + color),
       node("span", (origins[entry.origin] || "本地") + " · " + when(entry.updatedAt), "meta"));
-    const body = node("div", entry.text, "context-body");
+    const text = state ? entry.text.slice(state[0].length) : entry.text;
+    const body = automatic ? handoffBody(text, title, state[1] === "已完成") : node("div", text, "context-body");
     const actions = node("div", "", "actions");
+    if (state && state[1] !== "已完成") {
+      actions.append(actionButton("标为完成", (event) => complete(entry, event.currentTarget)));
+    }
     actions.append(actionButton("编辑", () => edit(entry)), actionButton("删除", async (event) => {
       if (!window.confirm("永久删除记忆“" + entry.name + "”？已记录的对话仍会保留。")) return;
       const button = event.currentTarget;
@@ -65,7 +107,7 @@ function createContextPanel({ byId: el, api, actionButton, showToast }) {
         showToast(error);
       } finally { button.disabled = false; }
     }, true));
-    item.append(header, node("h3", entry.name), body, actions);
+    item.append(header, node("h3", title), body, actions);
     return item;
   }
 
@@ -78,12 +120,13 @@ function createContextPanel({ byId: el, api, actionButton, showToast }) {
       el("context-list").replaceChildren();
       el("context-more").hidden = true;
     }
+    el("context-handoffs").setAttribute("aria-pressed", String(handoffs));
     el("context-preview").textContent = preview ? "返回列表" : "预览召回";
     el("context-more").disabled = true;
     el("context-status").textContent = "正在读取本机记忆…";
     try {
       const result = await request(recall ? "/recall" : "/list",
-        recall ? { query: filter } : { query: filter, before: cursor });
+        recall ? { query: filter } : { query: filter, before: cursor, kind: handoffs ? "handoff" : undefined });
       if (generation !== searchGeneration) return;
       el("context-project").textContent = "本机项目  /  " + result.project;
       cursor = result.next || 0;
@@ -91,10 +134,11 @@ function createContextPanel({ byId: el, api, actionButton, showToast }) {
       const items = el("context-list");
       items.append(...result.entries.map(entryNode));
       if (!items.children.length) items.append(node("li", filter
-        ? "没有匹配的记忆，试试其他词。" : "还没有项目记忆。先记下一个约束，或从资料中摘录一段原文。", "empty"));
+        ? "没有匹配的记忆，试试其他词。" : handoffs ? "暂无任务交接。可在 Codex 中启用自动交接，或新建一条交接记忆。"
+          : "还没有项目记忆。先记下一个约束，或从资料中摘录一段原文。", "empty"));
       el("context-status").textContent = recall
         ? "召回 " + result.entries.length + " 条 · 置顶优先，按关键词匹配" + (result.truncated ? " · 已达到上下文上限" : "")
-        : filter ? "匹配“" + filter + "”" : "按最近更新排序";
+        : (handoffs ? "仅显示交接 · " : "") + (filter ? "匹配“" + filter + "”" : "按最近更新排序");
     } catch (error) {
       if (generation === searchGeneration) el("context-status").textContent = error.message;
     } finally {
@@ -103,7 +147,7 @@ function createContextPanel({ byId: el, api, actionButton, showToast }) {
   }
 
   editor.addEventListener("cancel", (event) => { if (saving) event.preventDefault(); });
-  on("context-add", "click", () => edit(null));
+  on("context-add", "click", () => handoffs ? edit(null, "handoff", "交接/", "状态 进行中\n目标 \n进展 \n下一步 ") : edit(null));
   on("entry-cancel", "click", () => editor.close());
   on("entry-form", "submit", async () => {
     if (saving) return;
@@ -120,6 +164,7 @@ function createContextPanel({ byId: el, api, actionButton, showToast }) {
       await request("", body, "PUT");
       editor.close();
       el("context-query").value = "";
+      if (body.kind !== "handoff") handoffs = false;
       await list();
     } catch (error) {
       el("entry-status").textContent = error.code === "CONFLICT"
@@ -131,7 +176,8 @@ function createContextPanel({ byId: el, api, actionButton, showToast }) {
     }
   });
   on("context-filter", "submit", () => list());
-  on("context-preview", "click", () => list(!preview));
+  on("context-handoffs", "click", () => { handoffs = !handoffs; return list(); });
+  on("context-preview", "click", () => { handoffs = false; return list(!preview); });
   on("context-refresh", "click", () => list(preview));
   on("context-more", "click", () => list(false, true));
   el("context-query").addEventListener("input", () => {

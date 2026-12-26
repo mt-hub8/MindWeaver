@@ -42,6 +42,7 @@ var shippedArtifacts = []artifactContract{
 			modulePath + "/internal/backup",
 			modulePath + "/internal/blob",
 			modulePath + "/internal/contexts",
+			modulePath + "/internal/handoff",
 			modulePath + "/internal/ingest",
 			modulePath + "/internal/lifecycle",
 			modulePath + "/internal/localhttp",

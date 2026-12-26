@@ -16,7 +16,7 @@ export MW_NODE ?= $(shell command -v "$(NODE)")
 # macOS /var and /tmp can be symlinks. The Vault requires real paths.
 export TMPDIR := $(realpath $(if $(TMPDIR),$(TMPDIR),/tmp))
 
-.PHONY: build run package-mac test-mac-package modules test-fast test test-codex verify verify-standalone refresh-fixtures
+.PHONY: build run package-mac test-mac-package modules test-fast test test-codex test-handoff verify verify-standalone refresh-fixtures
 
 build: modules
 	"$(GO)" build -o .build/ ./cmd/mindweaver ./cmd/mindweaver-pdf
@@ -42,6 +42,9 @@ test: modules
 
 test-codex: build
 	"$(NODE)" scripts/test-codex.cjs
+
+test-handoff: build
+	"$(NODE)" scripts/test-handoff.cjs
 
 verify:
 	./scripts/ci.sh

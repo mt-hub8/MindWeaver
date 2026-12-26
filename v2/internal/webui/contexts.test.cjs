@@ -15,6 +15,7 @@ async function panel() {
     const handlers = {};
     return {
       value: "", textContent: "", children: [], elements: [],
+      setAttribute(name, value) { this[name] = value; },
       get options() { return this.children; },
       addEventListener(type, handler) { handlers[type] = handler; },
       fire(type) { handlers[type]({ preventDefault() {} }); },
@@ -35,7 +36,7 @@ async function panel() {
   });
   vm.runInContext(fs.readFileSync(path.join(__dirname, "static/contexts.js"), "utf8"), context);
   const ui = context.createContextPanel({
-    byId, actionButton: element, showToast: assert.fail,
+    byId, actionButton: (label, click) => ({ label, click }), showToast: assert.fail,
     api(url, opts) {
       return new Promise((resolve, reject) => requests.push({
         url, body: JSON.parse(opts.body), resolve, reject
@@ -91,4 +92,46 @@ test("an MCP update cannot make a failed manual turn overwrite new history", asy
   byId("turn-form").fire("submit");
   assert.equal(requests[0].body.expectedTurn, 11);
   assert.equal(requests[0].body.reply, "草稿");
+});
+
+test("handoff view keeps its filter across pages and closes precisely the version shown", async () => {
+  const { byId, requests } = await panel();
+  const toggle = byId("context-handoffs");
+  toggle.fire("click");
+  assert.equal(toggle["aria-pressed"], "true");
+  assert.deepEqual(requests[0].body, { query: "", before: 0, kind: "handoff" });
+  const task = { name: "交接/PDF", text: "状态 阻塞\n目标 <img>\n下一步 验证", kind: "handoff",
+    pinned: true, origin: "codex", updatedAt: 0, revision: 41 };
+  requests.shift().resolve({ entries: [task], next: 41 });
+  await tick();
+  const [header, title, body, actions] = byId("context-list").children[0].children;
+  assert.match(header.children[0].textContent, /置顶 · 交接 · 阻塞/);
+  assert.match(header.children[1].textContent, /Codex 自动交接/);
+  assert.equal(title.textContent, "PDF");
+  assert.equal(body.children[0].children[1].textContent, "<img>");
+  assert.equal(body.children[1].children[0].textContent, "下一步");
+  assert.equal(body.children[1].children[1].textContent, "验证");
+  byId("context-more").fire("click");
+  assert.deepEqual(requests[0].body, { query: "", before: 41, kind: "handoff" });
+  requests.shift().resolve({ entries: [], next: 0 });
+  await tick();
+  const button = actions.children[0];
+  assert.equal(button.label, "标为完成");
+  const finished = button.click({ currentTarget: button });
+  const closed = "状态 已完成\n目标 <img>\n下一步 验证";
+  assert.equal(button.disabled, true);
+  assert.deepEqual(requests[0].body, {
+    name: task.name, pinned: true, text: closed, kind: "handoff", expectedRevision: 41
+  });
+  requests.shift().resolve({});
+  await tick();
+  assert.equal(requests[0].body.kind, "handoff");
+  requests.shift().resolve({ entries: [{ ...task, text: closed, revision: 42 }], next: 0 });
+  await finished;
+  assert.equal(byId("context-list").children[0].children[3].children[0].label, "编辑");
+  byId("context-preview").fire("click");
+  assert.equal(toggle["aria-pressed"], "false");
+  assert.deepEqual(requests[0].body, { query: "" });
+  requests.shift().resolve({ entries: [] });
+  await tick();
 });

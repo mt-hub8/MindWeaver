@@ -100,12 +100,12 @@ type rankedEntry struct {
 
 // Entries arrive newest first. Stable insertion preserves that order for ties.
 // One spare slot lets us detect an omitted result without retaining all matches.
-func (s Service) rankedEntries(ctx context.Context, query string) ([]rankedEntry, bool, error) {
+func (s Service) rankedEntries(ctx context.Context, query string, kinds []string) ([]rankedEntry, bool, error) {
 	q := strings.ToLower(strings.TrimSpace(query))
 	keys := terms(q)
 	truncated := false
 	best := make([]rankedEntry, 0, maxRecallEntries+1)
-	err := s.DB.VisitEntries(ctx, 0, func(e store.Entry) bool {
+	err := s.DB.VisitEntries(ctx, 0, kinds, func(e store.Entry) bool {
 		score := relevance(e, q, keys)
 		if score == 0 {
 			return true
@@ -124,6 +124,26 @@ func (s Service) rankedEntries(ctx context.Context, query string) ([]rankedEntry
 	return best, truncated, err
 }
 
+// RelatedRules reserves a separate, small budget for the decisions and
+// constraints accompanying a task. Never split a saved rule in half.
+func (s Service) RelatedRules(ctx context.Context, task string) ([]store.Entry, error) {
+	best, _, err := s.rankedEntries(ctx, task, []string{"constraint", "decision"})
+	var rules []store.Entry
+	budget := 1500
+	for _, match := range best {
+		e := match.entry
+		cost := utf8.RuneCountInString(e.Text) + utf8.RuneCountInString(e.Name)
+		if cost <= budget {
+			budget -= cost
+			rules = append(rules, e)
+			if len(rules) == 3 {
+				break
+			}
+		}
+	}
+	return rules, err
+}
+
 // Recall caps both the candidate set and the payload. Keep complete dialogue
 // pairs and never silently cut a saved decision in half.
 func (s Service) Recall(ctx context.Context, in RecallRequest) (Bundle, error) {
@@ -135,7 +155,7 @@ func (s Service) Recall(ctx context.Context, in RecallRequest) (Bundle, error) {
 	if budget < MinRecallChars || budget > MaxRecallChars || (in.Query != "" && !store.ValidContextText(in.Query, store.MaxContextText)) {
 		return out, store.ErrInvalidContext
 	}
-	best, truncated, err := s.rankedEntries(ctx, in.Query)
+	best, truncated, err := s.rankedEntries(ctx, in.Query, nil)
 	out.Truncated = truncated
 	if err != nil {
 		return out, err

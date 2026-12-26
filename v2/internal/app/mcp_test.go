@@ -59,12 +59,12 @@ func TestMCPHandshakeDiscoveryAndReadOnlyReopen(t *testing.T) {
 	root := t.TempDir()
 	opts := MCPOptions{Directory: filepath.Join(root, "first")}
 	answers := exchangeMCP(t, opts, initializeMCP, `{"jsonrpc":"2.0","method":"notifications/initialized"}`, listMCP, saveMCP)
-	if len(answers) != 3 || answers[0].Result.Protocol != "2025-11-25" || len(answers[1].Result.Tools) != 8 || answers[2].ID != "save" || answers[2].Result.IsError || answers[2].Error != nil {
+	if len(answers) != 3 || answers[0].Result.Protocol != "2025-11-25" || len(answers[1].Result.Tools) != 9 || answers[2].ID != "save" || answers[2].Result.IsError || answers[2].Error != nil {
 		t.Fatal(answers)
 	}
 	opts.ReadOnly = true
 	answers = exchangeMCP(t, opts, initializeMCP, listMCP, saveMCP, recallMCP)
-	if len(answers[1].Result.Tools) != 4 || answers[2].Error == nil || !strings.Contains(answers[3].Result.Content[0].Text, "仅本机共享") {
+	if len(answers[1].Result.Tools) != 5 || answers[2].Error == nil || !strings.Contains(answers[3].Result.Content[0].Text, "仅本机共享") {
 		t.Fatal(answers)
 	}
 	for _, tool := range answers[1].Result.Tools {
@@ -125,7 +125,7 @@ func TestMCPOptionalChatUsesOneLocalModelAndPersistsCompleteTurns(t *testing.T) 
 	opts := MCPOptions{Directory: t.TempDir(), Model: "test", Endpoint: model.URL}
 	chat := `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"context_chat","arguments":{"session":"demo","question":"如何共享","expectedTurn":0}}}`
 	rows := exchangeMCP(t, opts, initializeMCP, listMCP, saveMCP, chat)
-	if len(rows[1].Result.Tools) != 9 || rows[3].Result.IsError || !strings.Contains(rows[3].Result.Content[0].Text, `"recalled":["中文"]`) {
+	if len(rows[1].Result.Tools) != 10 || rows[3].Result.IsError || !strings.Contains(rows[3].Result.Content[0].Text, `"recalled":["中文"]`) {
 		t.Fatal(rows)
 	}
 	history := `{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"context_history","arguments":{"session":"demo"}}}`

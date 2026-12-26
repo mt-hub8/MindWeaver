@@ -683,6 +683,7 @@ Usage:
   mindweaver
   mindweaver serve [-config mindweaver.v1.json] [-context-dir ./contexts] [-assistant-config assistant.json] [-vault ./vault] [-no-browser]
   mindweaver mcp -context-dir <absolute-directory> [-read-only | -model <name> [-ollama http://127.0.0.1:11434]]
+  mindweaver codex <install|status|uninstall|hook> -project <absolute-directory> -context-dir <absolute-directory>
   mindweaver version
   mindweaver config init  [-file mindweaver.v1.json] [-vault ./vault]
   mindweaver config check [-file mindweaver.v1.json]

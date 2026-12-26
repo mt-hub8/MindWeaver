@@ -277,6 +277,7 @@ func assertCommandSurface(t *testing.T, root string, surface contract.Surface, i
 	mainSource := filepath.Join(root, "cmd", "mindweaver", "main.go")
 	verbs := switchStringCases(t, mainSource, "run")
 	nested := map[string][]string{
+		"codex":    switchStringCases(t, filepath.Join(root, "cmd", "mindweaver", "codex.go"), "runCodex"),
 		"config":   switchStringCases(t, mainSource, "runConfig"),
 		"recovery": switchStringCases(t, filepath.Join(root, "cmd", "mindweaver", "recovery.go"), "runRecovery"),
 	}

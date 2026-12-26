@@ -1,15 +1,15 @@
 MindWeaver third-party notice candidate
-Inventory-SHA256: b82df310de1e9f5ef006a44ec120c7c9266da891fdeff82c515bb437184e3e01
+Inventory-SHA256: f75d78b2115bed1429f76be8cdc3362d7631b6ba46abc14e8a1fd59be99aab7f
 Qualification-Version: 0.0.0-qualification.6e8e90a
 Source-Revision: 6e8e90afedd911fad69d0268f61865e7723da327
 Source-Module-Tree: git-sha1:c4715b89863ab838164c64844193a847f17ffc73
-Production-Source-Union-SHA256: 19bc86ecbd680fee90b69b929aacfedbe6f1e824a9226981e96d44250201e1b9
+Production-Source-Union-SHA256: fb87961738a2531228a7901479655c6980b78430b0a7b17653373ccf152b120a
 Creation-Input: 2026-12-26T14:11:27Z
 Supply-Chain-Qualification-Blockers: FIXTURE_REGENERATION_NOT_IMPLEMENTED,PROJECT_LICENSE_MISSING,RELEASE_METADATA_MISSING,SOURCE_REVISION_ATTESTATION_MISSING,VULNERABILITY_EVIDENCE_MISSING
 This deterministic file is not a release authorization or legal conclusion.
 
 Artifacts
-- mindweaver 30626674 bytes SHA256:96302045955c7432da7acde5dd71b539dc63fffaf7d26409e72b05287dc9418d
+- mindweaver 30767538 bytes SHA256:498bd8f4f07fb7e8ab3c2785cd380f08dd05873ebc2bb71faa109d3881800a6e
 - mindweaver-pdf 8292226 bytes SHA256:3c27899e634c1be7374be9a9aee5c5318e97990c2c0fcd3d60cadfe967cccfbc
 
 Components

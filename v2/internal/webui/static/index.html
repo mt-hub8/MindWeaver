@@ -48,7 +48,11 @@
               <input type="search" id="context-query" maxlength="4096" placeholder="搜索标题或正文" aria-label="搜索项目记忆" autocomplete="off">
               <button type="submit" class="secondary">查找</button>
             </form>
-            <div class="context-links"><button id="context-preview" type="button" class="quiet">预览召回</button><button type="button" class="quiet" data-view="find" data-focus="query">从原文摘录 ↗</button></div>
+            <div class="context-links">
+              <button id="context-handoffs" type="button" class="quiet" aria-pressed="false">任务交接</button>
+              <button id="context-preview" type="button" class="quiet">预览召回</button>
+              <button type="button" class="quiet" data-view="find" data-focus="query">从原文摘录 ↗</button>
+            </div>
             <div id="context-status" class="meta" role="status"></div>
             <ul id="context-list" class="documents context-list" aria-label="项目记忆"></ul>
             <button id="context-more" type="button" class="secondary catalog-more" hidden>更多记忆</button>
@@ -79,7 +83,9 @@
         </div>
         <details class="panel context-guide">
           <summary>在 Codex 中使用本地上下文</summary>
-          <p>让 Codex 通过 MCP 连接同一个上下文目录。在新会话里试试“用 MindWeaver 召回这个项目的约束和交接记录，再继续工作”。</p>
+          <p>给项目安装 MindWeaver 钩子，在 Codex 的 /hooks 中检查并信任后，每轮结束会自动保存简短进度。在新会话里说“继续上次”，或说“继续 PDF 导入”指定任务。</p>
+          <p>说“新任务：任务名”可另开一项。说“本轮不记”可跳过本轮。标为完成后，任务仍会保留，自动恢复时会跳过它。</p>
+          <p>只使用 MCP 时，可以让 Codex 用 handoff_resume 查找未完成的任务。请确保它和网页连接同一个记忆目录。</p>
           <p>客户端只会读写这个项目的记忆和对话。返回的内容可能交给客户端使用的模型。不要保存密钥或凭据。</p>
           <p>项目上下文以明文保存在独立的 SQLite 文件里。资料库备份只包含 Vault，不包含这些记忆和对话。</p>
         </details>

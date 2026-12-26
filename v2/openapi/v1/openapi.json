@@ -1645,6 +1645,16 @@
             "minimum": 0,
             "type": "integer"
           },
+          "kind": {
+            "enum": [
+              "note",
+              "constraint",
+              "decision",
+              "handoff",
+              "source"
+            ],
+            "type": "string"
+          },
           "query": {
             "maxLength": 4096,
             "type": "string"

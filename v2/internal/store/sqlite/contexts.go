@@ -147,40 +147,47 @@ func ValidContextName(v string) bool {
 // Replacing a row obtains a new monotonic revision. An old editor cannot
 // overwrite a deleted and subsequently re-created name.
 func (s *ContextStore) Save(ctx context.Context, entry Entry, expected int64) (Entry, error) {
-	switch entry.Kind {
-	case "note", "constraint", "decision", "handoff", "source":
-	default:
-		return Entry{}, ErrInvalidContext
-	}
-	if !ValidContextName(entry.Name) || !ValidContextName(entry.Origin) || !ValidContextText(entry.Text, MaxContextText) || expected < 0 || expected > maxContextVersion {
-		return Entry{}, ErrInvalidContext
-	}
 	err := s.store.withTx(ctx, func(tx *sql.Tx) error {
-		var current Entry
-		var updated int64
-		err := tx.QueryRowContext(ctx, `SELECT revision,kind,content,pinned,origin,updated_at FROM context_entries WHERE name=?`, entry.Name).
-			Scan(&current.Revision, &current.Kind, &current.Text, &current.Pinned, &current.Origin, &updated)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		if err == nil && current.Kind == entry.Kind && current.Pinned == entry.Pinned && current.Text == entry.Text {
-			entry.Revision, entry.UpdatedAt, entry.Origin = current.Revision, time.UnixMicro(updated).UTC(), current.Origin
-			return nil
-		}
-		if current.Revision != expected {
-			return ErrRevisionConflict
-		}
-		if expected > 0 {
-			if _, err := tx.ExecContext(ctx, "DELETE FROM context_entries WHERE revision=?", expected); err != nil {
-				return err
-			}
-		}
-		now := s.store.nowMicros()
-		entry.UpdatedAt = time.UnixMicro(now).UTC()
-		return tx.QueryRowContext(ctx, `INSERT INTO context_entries (name,kind,content,pinned,origin,updated_at)
-			VALUES (?,?,?,?,?,?) RETURNING revision`, entry.Name, entry.Kind, entry.Text, entry.Pinned, entry.Origin, now).Scan(&entry.Revision)
+		return s.saveEntry(ctx, tx, &entry, expected)
 	})
 	return entry, err
+}
+
+func ValidContextKind(kind string) bool {
+	switch kind {
+	case "note", "constraint", "decision", "handoff", "source":
+		return true
+	}
+	return false
+}
+
+func (s *ContextStore) saveEntry(ctx context.Context, tx *sql.Tx, entry *Entry, expected int64) error {
+	if !ValidContextKind(entry.Kind) || !ValidContextName(entry.Name) || !ValidContextName(entry.Origin) || !ValidContextText(entry.Text, MaxContextText) || expected < 0 || expected > maxContextVersion {
+		return ErrInvalidContext
+	}
+	var current Entry
+	var updated int64
+	err := tx.QueryRowContext(ctx, `SELECT revision,kind,content,pinned,origin,updated_at FROM context_entries WHERE name=?`, entry.Name).
+		Scan(&current.Revision, &current.Kind, &current.Text, &current.Pinned, &current.Origin, &updated)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if err == nil && current.Kind == entry.Kind && current.Pinned == entry.Pinned && current.Text == entry.Text {
+		entry.Revision, entry.UpdatedAt, entry.Origin = current.Revision, time.UnixMicro(updated).UTC(), current.Origin
+		return nil
+	}
+	if current.Revision != expected {
+		return ErrRevisionConflict
+	}
+	if expected > 0 {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM context_entries WHERE revision=?", expected); err != nil {
+			return err
+		}
+	}
+	now := s.store.nowMicros()
+	entry.UpdatedAt = time.UnixMicro(now).UTC()
+	return tx.QueryRowContext(ctx, `INSERT INTO context_entries (name,kind,content,pinned,origin,updated_at)
+			VALUES (?,?,?,?,?,?) RETURNING revision`, entry.Name, entry.Kind, entry.Text, entry.Pinned, entry.Origin, now).Scan(&entry.Revision)
 }
 
 func (s *ContextStore) Forget(ctx context.Context, name string, expected int64) error {
@@ -199,16 +206,27 @@ func (s *ContextStore) Forget(ctx context.Context, name string, expected int64) 
 }
 
 // VisitEntries reads in reverse revision order without materializing the
-// project in memory. The callback may stop after one page.
-func (s *ContextStore) VisitEntries(ctx context.Context, before int64, visit func(Entry) bool) error {
+// project in memory. Filter before decoding note bodies. An empty kinds list
+// matches all entries. The callback may stop after one page.
+func (s *ContextStore) VisitEntries(ctx context.Context, before int64, kinds []string, visit func(Entry) bool) error {
 	if before < 0 || before > maxContextVersion {
 		return ErrInvalidContext
 	}
 	if before == 0 {
 		before = maxContextVersion
 	}
-	rows, err := s.store.db.QueryContext(ctx, `SELECT name,kind,content,pinned,revision,origin,updated_at
-		FROM context_entries WHERE revision<? ORDER BY revision DESC`, before)
+	query := "SELECT name,kind,content,pinned,revision,origin,updated_at FROM context_entries WHERE revision<?"
+	args := []any{before}
+	if len(kinds) > 0 {
+		for _, kind := range kinds {
+			if !ValidContextKind(kind) {
+				return ErrInvalidContext
+			}
+			args = append(args, kind)
+		}
+		query += " AND kind IN (?" + strings.Repeat(",?", len(kinds)-1) + ")"
+	}
+	rows, err := s.store.db.QueryContext(ctx, query+" ORDER BY revision DESC", args...)
 	if err != nil {
 		return err
 	}

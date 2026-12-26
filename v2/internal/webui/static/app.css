@@ -196,8 +196,12 @@ details > section { margin-top: 20px; }
 .context-grid > section { min-width: 0; padding: 22px 24px; }
 .context-filter, .thread-chooser { margin-top: 14px; display: grid; align-items: stretch; grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
 .context-filter > button { margin: 0; }
+.context-filter + .context-links { margin-top: 8px; }
 .context-links, .context-byline { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .context-links button { padding-inline: 1px; color: var(--accent-strong); }
+#context-handoffs[aria-pressed="true"] { padding-inline: 8px; background: var(--soft); font-weight: 600; }
+.context-kind.blocked { color: var(--danger); }
+.context-kind.closed { color: var(--muted); background: var(--bg); }
 #thread-clear { margin-left: auto; color: var(--danger); }
 .context-grid .empty { color: var(--muted); text-align: center; padding: 30px 15px; line-height: 1.9; background: var(--bg); border-radius: 10px; }
 #context-status { margin-top: 8px; overflow-wrap: anywhere; }
@@ -206,6 +210,11 @@ details > section { margin-top: 20px; }
 .context-kind { padding: 2px 8px; background: var(--soft); color: var(--accent-strong); font-size: 12px; border-radius: 5px; }
 .context-body, .context-question, .context-answer { white-space: pre-wrap; font-size: 14px; line-height: 1.8; }
 .context-body { max-height: 14rem; overflow: auto; }
+.handoff-fields { display: grid; gap: 4px; margin-top: 8px; }
+.handoff-row { display: grid; grid-template-columns: 4.2em minmax(0, 1fr); gap: 6px; }
+.handoff-row > span:first-child { color: var(--muted); font-size: 13px; }
+.handoff-next > span { color: var(--accent-strong); font-weight: 600; }
+.context-grid .documents > .empty:last-child { padding-block: 22px; }
 .context-guide p { font-size: 13px; color: var(--muted); }
 #context-editor { color: var(--ink); background: var(--surface); padding: 26px; width: min(540px, calc(100% - 28px)); border: 1px solid var(--line); border-radius: 16px; }
 #context-editor::backdrop { background: #12252266; }

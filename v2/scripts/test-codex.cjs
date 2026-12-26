@@ -65,7 +65,7 @@ async function start() {
   const threadId = thread.id;
   const result = await rpc("mcpServerStatus/list", { threadId, serverName: "mindweaver" });
   const server = result.data.find((item) => item.name === "mindweaver");
-  assert.ok(server?.tools.context_recall && server.tools.context_save, "Codex did not discover project tools");
+  assert.ok(server?.tools.context_recall && server.tools.context_save && server.tools.handoff_resume, "Codex did not discover project tools");
   return async (tool, args) => {
     const reply = await rpc("mcpServer/tool/call", { threadId, server: "mindweaver", tool, arguments: args });
     assert.ok(!reply.isError, reply.content[0].text);

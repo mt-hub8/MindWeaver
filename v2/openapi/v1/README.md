@@ -15,7 +15,9 @@ The nine `/api/v1/contexts` operations address one configured project. The
 browser binds a session and CSRF token even for read-only POSTs, keeping
 query text and conversation names out of URLs. JSON is limited to 128 KiB
 for these routes. Lists use descending keyset pagination, with `next: 0`
-at the end. A history page presents its turn pairs in chronological order.
+at the end. An optional `kind` on `POST /api/v1/contexts/list` filters entries
+before pagination. Use `handoff` to see both active and finished tasks.
+A history page presents its turn pairs in chronological order.
 Use `expectedRevision` for named notes and `expectedTurn` for conversation
 writes. Zero creates a new note or starts a session. Read the current state
 after any conflict or uncertain write before attempting another mutation.

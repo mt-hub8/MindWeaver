@@ -1,21 +1,21 @@
 {
   "schema": "mindweaver.release-documents.v1",
-  "inventorySha256": "b82df310de1e9f5ef006a44ec120c7c9266da891fdeff82c515bb437184e3e01",
+  "inventorySha256": "f75d78b2115bed1429f76be8cdc3362d7631b6ba46abc14e8a1fd59be99aab7f",
   "files": [
     {
       "name": "inventory.json",
       "size": 30005,
-      "sha256": "b82df310de1e9f5ef006a44ec120c7c9266da891fdeff82c515bb437184e3e01"
+      "sha256": "f75d78b2115bed1429f76be8cdc3362d7631b6ba46abc14e8a1fd59be99aab7f"
     },
     {
       "name": "sbom.spdx.json",
       "size": 19664,
-      "sha256": "92f2a00a8a8121347590b6ffac0062b8033ba6127064cbce2f5f0474fdfb8497"
+      "sha256": "45e01fa7b1dd94e624f03c42889bca428665269cc1dc68ff91d083056df19059"
     },
     {
       "name": "NOTICE.txt",
       "size": 24440,
-      "sha256": "1d70b470e061a1e228718faa12f34021892adb6fa08e8e637dda7f561e38b2f9"
+      "sha256": "8f55d485395230ea11cad1c7c597b0ab8c13062a5745fcd09090174c6bc896c0"
     }
   ],
   "qualificationBlockers": [

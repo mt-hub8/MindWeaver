@@ -3,11 +3,11 @@
 package buildpins
 
 const (
-	AppSourceSHA256   = "94dac380533b1d54bfdf6e810ed6d407d6789483dafd649de68c733b4c3a9344"
-	AppSHA256         = "96302045955c7432da7acde5dd71b539dc63fffaf7d26409e72b05287dc9418d"
-	AppSize           = 30626674
+	AppSourceSHA256   = "4a37315e1325f1ed1f94cf01f904687176fb054a65d374db991fa5be6a227016"
+	AppSHA256         = "498bd8f4f07fb7e8ab3c2785cd380f08dd05873ebc2bb71faa109d3881800a6e"
+	AppSize           = 30767538
 	PDFSourceSHA256   = "c1c4931f0fb08cb423187e37da6f5e0db6c5a8264022bc301e9b61a4fab8b999"
 	PDFSHA256         = "3c27899e634c1be7374be9a9aee5c5318e97990c2c0fcd3d60cadfe967cccfbc"
 	PDFSize           = 8292226
-	SourceUnionSHA256 = "19bc86ecbd680fee90b69b929aacfedbe6f1e824a9226981e96d44250201e1b9"
+	SourceUnionSHA256 = "fb87961738a2531228a7901479655c6980b78430b0a7b17653373ccf152b120a"
 )

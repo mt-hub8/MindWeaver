@@ -14,6 +14,12 @@
       ],
       "name": "mindweaver",
       "nestedVerbs": {
+        "codex": [
+          "hook",
+          "install",
+          "status",
+          "uninstall"
+        ],
         "config": [
           "check",
           "init"
@@ -29,6 +35,7 @@
         "internal/backup",
         "internal/blob",
         "internal/contexts",
+        "internal/handoff",
         "internal/ingest",
         "internal/lifecycle",
         "internal/localhttp",
@@ -48,8 +55,9 @@
         "platform/version"
       ],
       "public": true,
-      "sourceManifestSHA256": "94dac380533b1d54bfdf6e810ed6d407d6789483dafd649de68c733b4c3a9344",
+      "sourceManifestSHA256": "4a37315e1325f1ed1f94cf01f904687176fb054a65d374db991fa5be6a227016",
       "verbs": [
+        "codex",
         "config",
         "help",
         "mcp",
@@ -131,6 +139,7 @@
     "internal/backup",
     "internal/blob",
     "internal/contexts",
+    "internal/handoff",
     "internal/ingest",
     "internal/lifecycle",
     "internal/localhttp",

@@ -32,6 +32,7 @@ type DeleteRequest struct {
 
 type ListRequest struct {
 	Query  string `json:"query"`
+	Kind   string `json:"kind"`
 	Before int64  `json:"before"`
 }
 
@@ -94,7 +95,11 @@ func (s Service) List(ctx context.Context, in ListRequest) (ListResult, error) {
 		return out, store.ErrInvalidContext
 	}
 	q := strings.ToLower(strings.TrimSpace(in.Query))
-	err := s.DB.VisitEntries(ctx, in.Before, func(e store.Entry) bool {
+	var kinds []string
+	if in.Kind != "" {
+		kinds = []string{in.Kind}
+	}
+	err := s.DB.VisitEntries(ctx, in.Before, kinds, func(e store.Entry) bool {
 		if q != "" && !strings.Contains(strings.ToLower(e.Name), q) && !strings.Contains(strings.ToLower(e.Text), q) {
 			return true
 		}
