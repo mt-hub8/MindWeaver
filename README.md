@@ -4,24 +4,17 @@
 
 MindWeaver 在本机保存项目约束、决定、摘录和对话。你可以在浏览器里整理资料，也可以让 Codex 通过 MCP 读写同一个项目的记忆。程序使用 Go、SQLite 和内嵌中文界面。记录、查找和召回都能离线使用。
 
-## 快速开始
+## 在 Mac 上启动
 
-用 Go 1.27.0 在仓库根目录构建。首次构建需要下载 Go 模块。Windows 上可使用下方的 PowerShell 命令。
+日常开发和 GitHub CI 使用 **Apple 芯片的 Mac** 和 Go 1.27.0。在仓库根目录运行以下命令，首次构建需要下载 Go 模块。
 
 ```sh
-make build
-cd v2
-./.build/mindweaver serve -no-browser -context-dir "$PWD/contexts"
+make run
 ```
 
-```powershell
-Set-Location v2
-go build -mod=readonly -trimpath -buildvcs=false -o .build/mindweaver.exe ./cmd/mindweaver
-go build -mod=readonly -trimpath -buildvcs=false -o .build/mindweaver-pdf.exe ./cmd/mindweaver-pdf
-.\.build\mindweaver.exe serve -no-browser -context-dir "$PWD\contexts"
-```
+在终端按住 Command 键并点按一次性本机链接。按 Control+C 退出。启动目录固定在 `v2/`，已有的配置、资料库和项目上下文继续使用原来的路径。首次运行会自动创建缺少的配置与数据目录。
 
-打开终端输出的一次性本机链接。首次启动会创建配置和资料库。再次启动时请使用相同的工作目录或显式指定 `-config` 和 `-context-dir`。
+也可以用 `make package-mac` 生成 `v2/dist/MindWeaver-macOS-arm64.zip`。解压后双击 `MindWeaver.command`。这个入口把数据保存在 `~/Library/Application Support/MindWeaver`，与源码目录独立。**已有资料请继续用 `make run`**，或显式指定原来的 `-config` 和 `-context-dir`。开发包尚未经过 Apple 开发者签名和公证。
 
 | 入口 | 可以做什么 |
 | --- | --- |
@@ -49,7 +42,7 @@ args = ["mcp", "-context-dir", "/absolute/path/to/project-contexts"]
 - **项目上下文**保存在 `contexts.sqlite3`，网页和多个 MCP 进程可共享。默认召回上限为 12 条记忆、指定会话最近 6 轮完整对话和 6,000 个 Unicode 字符，元数据另计。
 - **资料库**由单一网页进程持有。原文检索使用 FTS5 连续短语，至少 3 个字符，最多 1,024 个 UTF-8 字节。可选模型能建议一个短语，由用户确认后再查。当前不支持 OCR 或语义检索。
 - 保存为项目记忆的摘录有一份**独立副本**。MCP 只访问配置的项目上下文，客户端可能把返回内容交给云端模型。请勿保存凭据。
-- **备份范围**需要分开看。两套数据均为明文。Windows 上的 Vault 备份只包含资料库。单独备份项目上下文时，先停止该目录的全部客户端和服务，再复制整个目录。恢复到新目录后再切换路径。
+- **数据备份**。项目上下文和资料库均为明文。Mac 版不提供资料库在线备份。请先关闭网页服务和所有使用同一项目的 MCP 客户端，再分别复制配置文件、完整的资料库和项目上下文目录。
 
 ## 代码从哪里读
 
@@ -63,15 +56,17 @@ args = ["mcp", "-context-dir", "/absolute/path/to/project-contexts"]
 
 ## 开发
 
-[v2/](v2/README.md) 是唯一的 Go 模块，已有 MCP 配置路径可以继续使用。当前为开发版本，签名、安装和正式发布验证尚未完成。
+[v2/](v2/README.md) 是唯一的 Go 模块，已有 MCP 配置路径可以继续使用。前端测试需要 Node.js 20 或更新版本。日常使用无需 Node.js。
 
 | 根目录命令 | 用途 |
 | --- | --- |
 | `make build` | 编译主程序和 PDF 助手至 `v2/.build/` |
+| `make test-mac-package` | 构建压缩包，核对文件与校验和，在临时目录启动、退出并重开 |
 | `make test-fast` | 日常回归，覆盖命令、业务包、前端和 API 契约 |
-| `make test` | 全部 Go 包与当前平台可执行的资格测试 |
+| `make test` | 全部 Go 包、Mac 双程序复现构建和依赖检查 |
 | `make refresh-fixtures` | 有意改动编译输入后，重新生成并核对构建指纹和测试清单 |
 | `make verify` | 检查格式、模块、测试、vet 和双程序构建 |
+| `make verify-standalone` | 从干净提交导出源码，在独立目录重复验证 |
 | `make test-codex` | 在临时项目用两个 Codex 会话验证 MCP，无需模型推理 |
 
 [维护与验证指南](v2/README.md) · [HTTP 接口](v2/openapi/v1/README.md) · [MCP 工具与权限](v2/MCP.md)

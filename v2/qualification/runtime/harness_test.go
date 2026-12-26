@@ -115,11 +115,29 @@ func moduleRoot(t *testing.T) string {
 	}
 }
 
+const nativeGoVersion = "go version go1.27.0 " + runtime.GOOS + "/" + runtime.GOARCH
+
+func requireProcessQualification(t *testing.T) {
+	t.Helper()
+	if (runtime.GOOS == "darwin" && runtime.GOARCH == "arm64") ||
+		(runtime.GOOS == "windows" && runtime.GOARCH == "amd64") {
+		return
+	}
+	t.Skip("native process interruption checks require macOS arm64 or Windows amd64")
+}
+
+func nativeCommand(name string) string {
+	if runtime.GOOS == "windows" {
+		return name + ".exe"
+	}
+	return name
+}
+
 func frozenGoTool(t *testing.T) string {
 	t.Helper()
 	candidate := strings.TrimSpace(os.Getenv("MW_GO"))
 	if candidate == "" {
-		candidate = filepath.Join(runtime.GOROOT(), "bin", "go.exe")
+		candidate = filepath.Join(runtime.GOROOT(), "bin", nativeCommand("go"))
 	}
 	absolute, err := filepath.Abs(candidate)
 	if err != nil {
@@ -134,7 +152,7 @@ func frozenGoTool(t *testing.T) string {
 
 func hermeticEnvironment(extra map[string]string) []string {
 	overrides := map[string]string{
-		"CGO_ENABLED": "0", "GOARCH": "amd64", "GOAMD64": "v1", "GOOS": "windows",
+		"CGO_ENABLED": "0", "GOARCH": runtime.GOARCH, "GOAMD64": "v1", "GOARM64": "v8.0", "GOOS": runtime.GOOS,
 		"GOENV": "off", "GOEXPERIMENT": "", "GOFIPS140": "off", "GOFLAGS": "-mod=readonly -trimpath -buildvcs=false",
 		"GOTOOLCHAIN": "local", "GOTELEMETRY": "off", "GOWORK": "off",
 	}
@@ -167,12 +185,12 @@ func buildQualificationArtifacts(t *testing.T, root string) builtArtifacts {
 		t.Fatal("read frozen Go version")
 	}
 	goVersion := strings.TrimSpace(string(versionOutput))
-	if !strings.Contains(goVersion, "go1.27.0") || !strings.Contains(goVersion, "windows/amd64") {
-		t.Fatalf("qualification requires Go 1.27.0 windows/amd64, got %q", goVersion)
+	if goVersion != nativeGoVersion {
+		t.Fatalf("qualification requires %q, got %q", nativeGoVersion, goVersion)
 	}
 	directory := t.TempDir()
-	mindweaver := filepath.Join(directory, "mindweaver.exe")
-	pdfHelper := filepath.Join(directory, "mindweaver-pdf.exe")
+	mindweaver := filepath.Join(directory, nativeCommand("mindweaver"))
+	pdfHelper := filepath.Join(directory, nativeCommand("mindweaver-pdf"))
 	for _, build := range []struct {
 		output string
 		target string

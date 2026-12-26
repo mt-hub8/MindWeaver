@@ -103,7 +103,7 @@ func validateReleaseInventory(inventory releaseInventory) error {
 	}
 	wantCreation := inventoryCreation{
 		Timestamp: time.Unix(qualificationSourceDateEpoch, 0).UTC().Format(time.RFC3339),
-		Source:    "qualification fixture SOURCE_DATE_EPOCH=1787935671 bound to source revision; not a release publication time",
+		Source:    fmt.Sprintf("qualification fixture SOURCE_DATE_EPOCH=%d bound to source revision; not a release publication time", qualificationSourceDateEpoch),
 	}
 	if inventory.Creation != wantCreation {
 		return errors.New("inventory creation input is not the explicit qualification fixture")
@@ -111,8 +111,8 @@ func validateReleaseInventory(inventory releaseInventory) error {
 	if !slices.Equal(inventory.QualificationBlockers, []string{fixtureRegenerationNotImplemented, projectLicenseMissing, releaseMetadataMissing, sourceRevisionAttestationMissing, vulnerabilityEvidenceMissing}) {
 		return fmt.Errorf("inventory qualification blockers = %q", inventory.QualificationBlockers)
 	}
-	if len(inventory.Artifacts) != 2 || inventory.Artifacts[0].Name != "mindweaver-pdf.exe" || inventory.Artifacts[1].Name != "mindweaver.exe" {
-		return errors.New("inventory artifact exact set is not the shipped dual PE set")
+	if len(inventory.Artifacts) != 2 || inventory.Artifacts[0].Name != "mindweaver" || inventory.Artifacts[1].Name != "mindweaver-pdf" {
+		return errors.New("inventory artifact exact set is not the macOS command set")
 	}
 	componentRefs := make(map[string]bool, len(inventory.Components))
 	evidenceRefs := make(map[string]bool, len(inventory.Evidence))

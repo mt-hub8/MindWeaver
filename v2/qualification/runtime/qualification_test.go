@@ -78,9 +78,7 @@ type caseResult struct {
 }
 
 func TestRuntimeInterruptionQualification(t *testing.T) {
-	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
-		t.Skip("runtime interruption qualification requires Windows amd64")
-	}
+	requireProcessQualification(t)
 	root := moduleRoot(t)
 	protocol := loadQualificationProtocol(t, root)
 	repetitions := qualificationRepetitions(t, protocol)
@@ -89,7 +87,7 @@ func TestRuntimeInterruptionQualification(t *testing.T) {
 		SchemaVersion: 1,
 		Qualification: "mindweaver.runtime-interruption/v1",
 		Binary: binaryReport{
-			Name: "mindweaver.exe", SHA256: artifacts.sha256,
+			Name: filepath.Base(artifacts.mindweaver), SHA256: artifacts.sha256,
 			Toolchain: artifacts.goVersion, GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
 		},
 		Fixture: fixtureReport{Role: "qualification-only-pdf-blocker", SHA256: artifacts.pdfSHA256},

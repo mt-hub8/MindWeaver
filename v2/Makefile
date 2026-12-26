@@ -6,7 +6,8 @@ export GOTOOLCHAIN := local
 export GOTELEMETRY := off
 export GOWORK := off
 export GOFLAGS := -mod=readonly -trimpath -buildvcs=false
-export GOAMD64 := v1
+export GOARM64 := v8.0
+export GOENV := off
 export GOEXPERIMENT :=
 export GOFIPS140 := off
 export CGO_ENABLED := 0
@@ -15,10 +16,19 @@ export MW_NODE ?= $(shell command -v "$(NODE)")
 # macOS /var and /tmp can be symlinks. The Vault requires real paths.
 export TMPDIR := $(realpath $(if $(TMPDIR),$(TMPDIR),/tmp))
 
-.PHONY: build modules test-fast test test-codex verify verify-standalone refresh-fixtures
+.PHONY: build run package-mac test-mac-package modules test-fast test test-codex verify verify-standalone refresh-fixtures
 
 build: modules
 	"$(GO)" build -o .build/ ./cmd/mindweaver ./cmd/mindweaver-pdf
+
+run: build
+	./.build/mindweaver serve -no-browser -context-dir "$(CURDIR)/contexts"
+
+package-mac: modules
+	sh scripts/package-mac.sh
+
+test-mac-package: package-mac
+	"$(GO)" test -count=1 -tags=packagecheck -run '^TestPackagedMacLauncher$$' ./cmd/mindweaver
 
 modules:
 	"$(GO)" mod download

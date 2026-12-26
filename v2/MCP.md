@@ -7,15 +7,8 @@
 在 `v2` 目录使用 Go 1.27.0。依赖已缓存时可以离线构建。首次构建可能需要下载 Go 模块。
 
 ```sh
-go build -mod=readonly -trimpath -buildvcs=false -o .build/mindweaver ./cmd/mindweaver
+make build
 ./.build/mindweaver version
-```
-
-Windows PowerShell 中可以这样构建。
-
-```powershell
-go build -mod=readonly -trimpath -buildvcs=false -o .build\mindweaver.exe ./cmd/mindweaver
-.\.build\mindweaver.exe version
 ```
 
 ## 2. 在 Codex 项目中注册
@@ -28,7 +21,7 @@ command = "/absolute/path/to/MindWeaver/v2/.build/mindweaver"
 args = ["mcp", "-context-dir", "/absolute/path/to/MindWeaver/v2/contexts"]
 ```
 
-Windows 可以用 `C:/work/MindWeaver/v2/.build/mindweaver.exe` 这样的路径。换项目时换一个上下文目录。相同目录意味着共享其中的**全部**记忆和对话，单独的会话名称只用于整理。不要把包含个人路径的配置和数据库提交到代码仓库。
+使用 Mac 解压包时，`command` 应指向解压后主程序的绝对路径。若要共享双击启动的网页数据，`-context-dir` 应填写 `~/Library/Application Support/MindWeaver/contexts` 展开后的绝对路径。换项目时换一个上下文目录。相同目录意味着共享其中的**全部**记忆和对话，单独的会话名称只用于整理。不要把包含个人路径的配置和数据库提交到代码仓库。
 
 在受信任的工作区中，新开一个 Codex 会话。可以在项目根目录执行 `codex mcp get mindweaver` 检查注册，或直接发出以下请求。
 
@@ -87,15 +80,15 @@ args = ["mcp", "-context-dir", "/absolute/path/to/MindWeaver/v2/contexts", "-mod
 
 - MCP 工具只能操作启动参数指定的项目。没有通用文件读取、命令执行、Vault 查询或模型地址修改工具。
 - 数据保存在本机明文数据库中。使用个人控制的本地目录，避免同步盘。外部客户端可以把工具结果提供给其使用的云端模型。需要完全离线时，请使用本机模型及本机界面。
-- 项目上下文与原有文档 Vault 分开存储。现有 Vault 备份只涵盖资料库。备份上下文时请先关闭指向该目录的网页服务和 MCP 客户端，再复制整个目录。恢复时将副本放在新的本地目录并指向它。不要在写入过程中单独复制数据库主文件。
+- 项目上下文与原有文档 Vault 分开存储。Mac 版暂不提供在线备份。备份上下文时请先关闭指向该目录的网页服务和 MCP 客户端，再复制整个目录。恢复时将副本放在新的本地目录并指向它。不要在写入过程中单独复制数据库主文件。
 
 ## 验证
 
-在 `v2` 目录构建程序后，运行下面的检查。Codex 冒烟测试需要 Node 和带 `app-server` 功能的 Codex CLI，可以用 `MW_CODEX` 指定二进制文件。测试在临时目录创建两个临时线程，执行保存、召回、删除和回读，不发起模型推理。
+在 `v2` 或仓库根目录运行以下检查。跨会话测试需要 Node.js 和带 `app-server` 功能的 Codex CLI，可以用 `MW_CODEX` 指定二进制文件。测试在临时目录创建两个临时线程，执行保存、召回、删除和回读，不发起模型推理。
 
 ```sh
-node scripts/test-codex.cjs
-go test -mod=readonly ./internal/contexts ./internal/app ./internal/webui ./openapi/v1
+make test-fast
+make test-codex
 ```
 
-macOS 上若系统临时目录经过 `/var` 符号链接，可为 Go 测试命令设置 `TMPDIR=/private/tmp`。部分测试需要允许本机回环端口。仓库的 Windows 发布资格验证仍需 Windows amd64 环境。
+Makefile 会解析 macOS 临时目录中的符号链接。部分测试需要允许本机回环端口。

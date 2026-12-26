@@ -78,8 +78,8 @@ type cliContract struct {
 	stderr       []byte
 }
 
-func TestPrepackageDualPEOutputBoundary(t *testing.T) {
-	requireWindowsPrepackage(t)
+func TestPrepackageMacOSOutputBoundary(t *testing.T) {
+	requireAppleSilicon(t)
 	root := moduleRoot(t)
 	goTool := selectedGoTool(t)
 	environment, _ := moduleBuildEnvironment(t, goTool)
@@ -128,31 +128,31 @@ func TestPrepackageDualPEOutputBoundary(t *testing.T) {
 	missingPDF := filepath.Join(artifactRoot, canaries["PATH_CANARY"]+"-"+canaries["SOURCE_CANARY"]+".pdf")
 	contracts := []cliContract{
 		{
-			name: "main.version", artifactName: "mindweaver.exe", args: []string{"version"}, exitCode: 0,
+			name: "main.version", artifactName: "mindweaver", args: []string{"version"}, exitCode: 0,
 			stdout: []byte("mindweaver 0.1.0-dev (commit=unknown, built=unknown)\n"),
 		},
 		{
-			name: "main.help", artifactName: "mindweaver.exe", args: []string{"help", canaries["PROMPT_CANARY"]}, exitCode: 0,
+			name: "main.help", artifactName: "mindweaver", args: []string{"help", canaries["PROMPT_CANARY"]}, exitCode: 0,
 			stdout: []byte(expectedMindweaverHelp),
 		},
 		{
-			name: "main.unknown", artifactName: "mindweaver.exe", args: []string{canaries["SECRET_CANARY"]}, exitCode: 2,
+			name: "main.unknown", artifactName: "mindweaver", args: []string{canaries["SECRET_CANARY"]}, exitCode: 2,
 			stderr: []byte("unknown command; run mindweaver help\n"),
 		},
 		{
-			name: "main.config_missing", artifactName: "mindweaver.exe", args: []string{"config", "check", "-file", missingConfig}, exitCode: 4,
+			name: "main.config_missing", artifactName: "mindweaver", args: []string{"config", "check", "-file", missingConfig}, exitCode: 4,
 			stderr: []byte("configuration file was not found\n"),
 		},
 		{
-			name: "helper.probe", artifactName: "mindweaver-pdf.exe",
+			name: "helper.probe", artifactName: "mindweaver-pdf",
 			args: []string{"-probe"}, exitCode: 0, stdout: []byte(expectedPDFProbe),
 		},
 		{
-			name: "helper.missing_input", artifactName: "mindweaver-pdf.exe",
+			name: "helper.missing_input", artifactName: "mindweaver-pdf",
 			args: []string{"-input", missingPDF}, exitCode: 20,
 		},
 		{
-			name: "helper.invalid_usage", artifactName: "mindweaver-pdf.exe",
+			name: "helper.invalid_usage", artifactName: "mindweaver-pdf",
 			args: []string{"-input", canaries["SOURCE_CANARY"], canaries["PATH_CANARY"]}, exitCode: 1,
 		},
 	}
@@ -208,35 +208,35 @@ func TestPrepackageOutputBoundaryMutationsFailClosed(t *testing.T) {
 			stdout:     summaryForBytes([]byte(secret), maxBuildOutputBytes),
 			stderr:     summaryForBytes([]byte("failure "+secret), maxBuildOutputBytes),
 		}
-		err := validateBuildProcessResult("mindweaver.exe", result)
+		err := validateBuildProcessResult("mindweaver", result)
 		requireSafeBoundaryError(t, err, secret, "BUILD_EXIT_NONZERO")
 	})
 
 	t.Run("artifact locator", func(t *testing.T) {
-		needle := newSensitiveNeedle("WORKSPACE_ROOT", `C:\private\workspace`)
-		artifact := writeSyntheticArtifact(t, "mindweaver.exe", append([]byte("MZ"), needle.encodings[0]...))
+		needle := newSensitiveNeedle("WORKSPACE_ROOT", `/private/workspace`)
+		artifact := writeSyntheticArtifact(t, "mindweaver", append([]byte{0xcf, 0xfa, 0xed, 0xfe}, needle.encodings[0]...))
 		err := validateArtifactContent(artifact, []sensitiveNeedle{needle})
-		requireSafeBoundaryError(t, err, `C:\private\workspace`, "WORKSPACE_ROOT")
+		requireSafeBoundaryError(t, err, `/private/workspace`, "WORKSPACE_ROOT")
 	})
 
 	t.Run("artifact UTF-16 locator", func(t *testing.T) {
-		const locator = `C:\private\utf16-workspace`
+		const locator = `/private/utf16-workspace`
 		const mixedCaseLocator = `c:\PrIvAtE\UtF16-WoRkSpAcE`
 		needle := newSensitiveNeedle("WORKSPACE_ROOT", locator)
-		artifact := writeSyntheticArtifact(t, "mindweaver.exe", append([]byte("MZ"), utf16LE(mixedCaseLocator)...))
+		artifact := writeSyntheticArtifact(t, "mindweaver", append([]byte{0xcf, 0xfa, 0xed, 0xfe}, utf16LE(mixedCaseLocator)...))
 		err := validateArtifactContent(artifact, []sensitiveNeedle{needle})
 		requireSafeBoundaryError(t, err, locator, "WORKSPACE_ROOT")
 	})
 
 	t.Run("artifact canary", func(t *testing.T) {
 		needle := newSensitiveNeedle("SECRET_CANARY", secret)
-		artifact := writeSyntheticArtifact(t, "mindweaver.exe", append([]byte("MZ"), []byte(secret)...))
+		artifact := writeSyntheticArtifact(t, "mindweaver", append([]byte{0xcf, 0xfa, 0xed, 0xfe}, []byte(secret)...))
 		err := validateArtifactContent(artifact, []sensitiveNeedle{needle})
 		requireSafeBoundaryError(t, err, secret, "SECRET_CANARY")
 	})
 
 	t.Run("oversized artifact", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "mindweaver.exe")
+		path := filepath.Join(t.TempDir(), "mindweaver")
 		file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
 			t.Fatal(err)
@@ -246,23 +246,23 @@ func TestPrepackageOutputBoundaryMutationsFailClosed(t *testing.T) {
 		if truncateErr != nil || closeErr != nil {
 			t.Fatal("create oversized mutation")
 		}
-		err = validateArtifactContent(builtArtifact{name: "mindweaver.exe", path: path}, nil)
+		err = validateArtifactContent(builtArtifact{name: "mindweaver", path: path}, nil)
 		requireSafeBoundaryError(t, err, path, "ARTIFACT_FILE_INVALID")
 	})
 
 	t.Run("non-regular artifact", func(t *testing.T) {
-		path := filepath.Join(t.TempDir(), "mindweaver.exe")
+		path := filepath.Join(t.TempDir(), "mindweaver")
 		if err := os.Mkdir(path, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		err := validateArtifactContent(builtArtifact{name: "mindweaver.exe", path: path}, nil)
+		err := validateArtifactContent(builtArtifact{name: "mindweaver", path: path}, nil)
 		requireSafeBoundaryError(t, err, path, "ARTIFACT_FILE_INVALID")
 	})
 
 	t.Run("extra artifact", func(t *testing.T) {
 		root := t.TempDir()
-		for _, name := range []string{"mindweaver.exe", "mindweaver-pdf.exe", secret + ".exe"} {
-			if err := os.WriteFile(filepath.Join(root, name), []byte("MZ"), 0o600); err != nil {
+		for _, name := range []string{"mindweaver", "mindweaver-pdf", secret} {
+			if err := os.WriteFile(filepath.Join(root, name), []byte{0xcf, 0xfa, 0xed, 0xfe}, 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}

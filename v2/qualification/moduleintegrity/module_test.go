@@ -16,6 +16,8 @@ import (
 )
 
 var expectedModuleSums = map[string]string{
+	"github.com/dlclark/regexp2 v1.11.0":                                       "h1:G/nrcoOa7ZXlpoa/91N3X7mM3r8eIlMBBJZvsz/mxKI=",
+	"github.com/dlclark/regexp2 v1.11.0/go.mod":                                "h1:DHkYz0B9wPfa6wondMfaivmHpzrQ3v9q8cnmRbL6yW8=",
 	"github.com/mgilbir/formalis v0.3.1":                                       "h1:NyYe/EcRYJ2jUjgaZG98lNXgJ7H+jgy6mq7HXOnQxl8=",
 	"github.com/mgilbir/formalis v0.3.1/go.mod":                                "h1:M82rAk4SewJbe1B3bhgQKw0w7ojFOHus7Nm1roqZYEk=",
 	"github.com/mgilbir/golittlecms v0.0.0-20260727161601-f6af7cfe1556":        "h1:2ZUsOgMhxpHCYC8jyzeEnJZFLYGbXhqjAJWJBvY8q4U=",
@@ -30,6 +32,8 @@ var expectedModuleSums = map[string]string{
 	"github.com/ncruces/go-sqlite3-wasm/v3 v3.2.35304/go.mod":                  "h1:o8gr9w/50fXA5TDskg6bNUjvqmFfw4KaXth4q+yDSjg=",
 	"github.com/ncruces/julianday v1.0.0":                                      "h1:fH0OKwa7NWvniGQtxdJRxAgkBMolni2BjDHaWTxqt7M=",
 	"github.com/ncruces/julianday v1.0.0/go.mod":                               "h1:Dusn2KvZrrovOMJuOt0TNXL6tB7U2E8kvza5fFc9G7g=",
+	"github.com/santhosh-tekuri/jsonschema/v6 v6.0.2":                          "h1:KRzFb2m7YtdldCEkzs6KqmJw4nqEVZGK7IN2kJkjTuQ=",
+	"github.com/santhosh-tekuri/jsonschema/v6 v6.0.2/go.mod":                   "h1:JXeL+ps8p7/KNMjDQk3TCwPpBy0wYklyWTfbkIzdIFU=",
 	"golang.org/x/sys v0.47.0":                                                 "h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=",
 	"golang.org/x/sys v0.47.0/go.mod":                                          "h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=",
 	"golang.org/x/text v0.40.0":                                                "h1:Ub2Z6/xjgF1WrYQz2nuITOEegKFtiIy+rieRJ5lHZKs=",
@@ -165,8 +169,7 @@ func assertBuildPolicyFiles(t *testing.T, root string) {
 		path     string
 		required []string
 	}{
-		{filepath.Join(root, ".github", "workflows", "ci.yml"), []string{"name: MindWeaver Go CI", "cache: true", "cache-dependency-path: go.sum", "go mod download", "go mod verify", "-mod=readonly"}},
-		{filepath.Join(root, "scripts", "ci.ps1"), []string{"mod download", "mod verify", "-mod=readonly"}},
+		{filepath.Join(root, ".github", "workflows", "ci.yml"), []string{"name: MindWeaver Go CI", "cache: true", "cache-dependency-path: go.sum", "runs-on: macos-latest", "make verify-standalone", "make test-mac-package", "-mod=readonly"}},
 		{filepath.Join(root, "scripts", "ci.sh"), []string{"mod download", "mod verify", "-mod=readonly"}},
 		{filepath.Join(root, "Makefile"), []string{"mod download", "mod verify", "-mod=readonly"}},
 		{filepath.Join(root, ".gitattributes"), []string{"*.mod text eol=lf", "*.sum text eol=lf"}},
@@ -175,7 +178,7 @@ func assertBuildPolicyFiles(t *testing.T, root string) {
 		contracts = append(contracts, struct {
 			path     string
 			required []string
-		}{filepath.Join(repositoryRoot, ".github", "workflows", "go-ci.yml"), []string{"name: MindWeaver Go CI", "cache: true", "cache-dependency-path: v2/go.sum", "go mod download", "go mod verify", "-mod=readonly"}})
+		}{filepath.Join(repositoryRoot, ".github", "workflows", "go-ci.yml"), []string{"name: MindWeaver Go CI", "cache: true", "cache-dependency-path: v2/go.sum", "runs-on: macos-latest", "make verify-standalone", "make test-mac-package", "-mod=readonly"}})
 	}
 	for _, contract := range contracts {
 		contents := readBounded(t, contract.path, 256<<10)

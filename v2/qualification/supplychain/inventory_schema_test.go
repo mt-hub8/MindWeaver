@@ -92,7 +92,7 @@ func assembleReleaseInventory(root, moduleCache, goTool string, environment []st
 		},
 		Creation: inventoryCreation{
 			Timestamp: time.Unix(qualificationSourceDateEpoch, 0).UTC().Format(time.RFC3339),
-			Source:    "qualification fixture SOURCE_DATE_EPOCH=1787935671 bound to source revision; not a release publication time",
+			Source:    fmt.Sprintf("qualification fixture SOURCE_DATE_EPOCH=%d bound to source revision; not a release publication time", qualificationSourceDateEpoch),
 		},
 		QualificationBlockers: append(append([]string(nil), prepackageBlockers...),
 			fixtureRegenerationNotImplemented, releaseMetadataMissing, sourceRevisionAttestationMissing, vulnerabilityEvidenceMissing),

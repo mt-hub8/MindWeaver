@@ -122,8 +122,8 @@ func moduleGoEnvironment(environment []string) []string {
 	overrides := map[string]string{
 		"CGO_ENABLED": "0",
 		"GO111MODULE": "on",
-		"GOAMD64":     "v1",
-		"GOARCH":      "amd64",
+		"GOARM64":     "v8.0",
+		"GOARCH":      "arm64",
 		"GOENV":       "off",
 		// An empty GOEXPERIMENT selects the defaults built into the exact
 		// configured frozen toolchain. "none" is not equivalent in Go 1.27: it
@@ -132,7 +132,7 @@ func moduleGoEnvironment(environment []string) []string {
 		"GOEXPERIMENT": "",
 		"GOFIPS140":    "off",
 		"GOFLAGS":      "-mod=readonly -buildvcs=false",
-		"GOOS":         "windows",
+		"GOOS":         "darwin",
 		"GOTOOLCHAIN":  "local",
 		"GOTELEMETRY":  "off",
 		"GOWORK":       "off",
@@ -600,7 +600,7 @@ func buildCommandSourceManifest(module, command string, entries []commandSourceE
 	var manifest strings.Builder
 	manifest.WriteString("mindweaver.command-source.v1\n")
 	fmt.Fprintf(&manifest, "command\t%s/cmd/%s\n", module, command)
-	manifest.WriteString("target\twindows\tamd64\tcgo=0\n")
+	manifest.WriteString("target\tdarwin\tarm64\tcgo=0\n")
 	for _, entry := range entries {
 		fmt.Fprintf(&manifest, "file\t%s\t%s\t%s\t%d\t%s\n", entry.importPath, entry.kind, entry.relative, entry.size, entry.digest)
 	}
@@ -888,14 +888,18 @@ func TestModuleGoInspectionFailsClosedOnNonzeroAndTimeout(t *testing.T) {
 func TestModuleGoEnvironmentOverridesHostileAmbientTargetSettings(t *testing.T) {
 	environment := moduleGoEnvironment([]string{
 		"Path=C:\\safe",
-		"goamd64=v4",
+		"goarm64=v9.0",
+		"GOARCH=amd64",
+		"goos=windows",
 		"GOEXPERIMENT=hostile",
 		"GoFiPs140=on",
 		"GOTELEMETRY=on",
 		"GOROOT=C:\\hostile",
 	})
 	want := map[string]string{
-		"GOAMD64":      "v1",
+		"GOARCH":       "arm64",
+		"GOOS":         "darwin",
+		"GOARM64":      "v8.0",
 		"GOEXPERIMENT": "",
 		"GOFIPS140":    "off",
 		"GOTELEMETRY":  "off",

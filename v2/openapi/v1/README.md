@@ -161,7 +161,7 @@ rejects an invented ETag/`If-Match` parameter or response header.
 `core-surface.v1.json` is the fail-closed CORE allowlist. It covers production
 Go library packages, HTTP operations, migration filenames, application-declared
 final SQLite tables, and executable command surfaces. Package discovery runs
-the frozen Go tool with checksum-verified readonly modules for Windows/amd64
+the frozen Go tool with checksum-verified readonly modules for macOS on Apple silicon
 with CGO disabled and derives the
 actual transitive closure of the two shipped commands. Every module-local
 dependency must be in the exact `internal/` or `platform/` allowlist; excluded
@@ -181,7 +181,7 @@ SQLite schema migrations intact.
 
 Each shipped command also binds a canonical `mindweaver.command-source.v1`
 manifest. It covers every transitive first-party source and embedded file
-selected by that command's Windows build (including `browser_windows.go`,
+selected by that command's darwin/arm64 build (including `browser_other.go`,
 SQLite migrations, and WebUI assets), its owning import path,
 module-relative path, byte size, and SHA-256. Each command separately binds its
 first-party package and external module closure before their exact union is
@@ -218,7 +218,7 @@ requirements, CSRF, idempotency and response shapes.
 | --- | --- |
 | HTTP method, path and transport registration | `route_surface_test.go` |
 | Command switches and package boundaries | `package_surface_test.go` |
-| Transitive Windows build inputs and module identities | `production_surface_test.go` |
+| Transitive macOS build inputs and module identities | `production_surface_test.go` |
 | Migrations and declared tables | `database_surface_test.go` |
 | Rejection of invalid contract edits | `contract_mutations_test.go` |
 

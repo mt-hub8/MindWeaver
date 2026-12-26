@@ -10,6 +10,7 @@ import (
 )
 
 func main() {
+	protocol.WatchParent()
 	if err := parser.Run(os.Args[1:], os.Stdout); err != nil {
 		os.Exit(protocol.ExitCode(err))
 	}

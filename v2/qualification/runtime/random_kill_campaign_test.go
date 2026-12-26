@@ -118,9 +118,7 @@ type rel001MutationWire struct {
 }
 
 func TestREL001DeterministicHTTPKillReplay(t *testing.T) {
-	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
-		t.Skip("REL-001 process-kill qualification requires Windows amd64")
-	}
+	requireProcessQualification(t)
 	enabled, err := selectREL001KillCampaign(os.Environ())
 	if err != nil {
 		t.Fatal(err)
@@ -264,10 +262,16 @@ func TestREL001KillPlanAndChildEnvironmentAreFailClosed(t *testing.T) {
 	}
 	wantEnvironment := []string{"SystemRoot=C:\\Windows", "WINDIR=C:\\Windows",
 		"TEMP=" + temporaryDirectory, "TMP=" + temporaryDirectory}
+	if runtime.GOOS != "windows" {
+		wantEnvironment = []string{"TMPDIR=" + temporaryDirectory}
+	}
 	if !slices.Equal(environment, wantEnvironment) {
 		t.Fatal("REL001_KILL_CHILD_ENVIRONMENT_NOT_SANITIZED")
 	}
-	if _, err := rel001KillChildEnvironment([]string{"SystemRoot=C:\\Windows", "systemroot=C:\\Other"}, `C:\temp`); err == nil {
+	if _, err := rel001KillChildEnvironment(nil, "relative"); err == nil {
+		t.Fatal("REL001_KILL_CHILD_RELATIVE_PATH_ACCEPTED")
+	}
+	if _, err := rel001KillChildEnvironment([]string{"SystemRoot=C:\\Windows", "systemroot=C:\\Other"}, temporaryDirectory); runtime.GOOS == "windows" && err == nil {
 		t.Fatal("REL001_KILL_CHILD_ENVIRONMENT_DUPLICATE_ACCEPTED")
 	}
 }
@@ -349,6 +353,9 @@ func rel001KillChildEnvironment(parent []string, temporaryDirectory string) ([]s
 	if !filepath.IsAbs(temporaryDirectory) || filepath.Clean(temporaryDirectory) != temporaryDirectory {
 		return nil, errors.New("REL001_KILL_CHILD_TEMPORARY_DIRECTORY_INVALID")
 	}
+	if runtime.GOOS != "windows" {
+		return []string{"TMPDIR=" + temporaryDirectory}, nil
+	}
 	required := map[string]string{"SYSTEMROOT": "", "WINDIR": ""}
 	seen := map[string]bool{}
 	for _, entry := range parent {
@@ -390,7 +397,7 @@ func buildREL001KillBinary(t *testing.T, root string) builtArtifacts {
 		t.Fatal(err)
 	}
 	buildEnvironment = append(buildEnvironment,
-		"CGO_ENABLED=0", "GOARCH=amd64", "GOAMD64=v1", "GOOS=windows",
+		"CGO_ENABLED=0", "GOARCH="+runtime.GOARCH, "GOAMD64=v1", "GOARM64=v8.0", "GOOS="+runtime.GOOS,
 		"GOENV=off", "GOEXPERIMENT=", "GOFIPS140=off", "GOFLAGS=-mod=readonly -trimpath -buildvcs=false",
 		"GOTOOLCHAIN=local", "GOTELEMETRY=off", "GOWORK=off",
 		"GOMODCACHE="+moduleCache, "GOCACHE="+buildCache, "GOTMPDIR="+buildTemporary,
@@ -398,17 +405,17 @@ func buildREL001KillBinary(t *testing.T, root string) builtArtifacts {
 	command := exec.Command(goTool, "version")
 	command.Env = buildEnvironment
 	output, err := command.Output()
-	if err != nil || strings.TrimSpace(string(output)) != "go version go1.27.0 windows/amd64" {
+	if err != nil || strings.TrimSpace(string(output)) != nativeGoVersion {
 		t.Fatal("REL001_KILL_TOOLCHAIN_INVALID")
 	}
-	binaryPath := filepath.Join(t.TempDir(), "mindweaver.exe")
+	binaryPath := filepath.Join(t.TempDir(), nativeCommand("mindweaver"))
 	command = exec.Command(goTool, "build", "-trimpath", "-buildvcs=false", "-o", binaryPath, "./cmd/mindweaver")
 	command.Dir = root
 	command.Env = buildEnvironment
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("REL001_KILL_BUILD_FAILED bytes=%d", len(output))
 	}
-	if info, err := os.Stat(filepath.Join(filepath.Dir(binaryPath), "mindweaver-pdf.exe")); err == nil || !errors.Is(err, os.ErrNotExist) || info != nil {
+	if info, err := os.Stat(filepath.Join(filepath.Dir(binaryPath), nativeCommand("mindweaver-pdf"))); err == nil || !errors.Is(err, os.ErrNotExist) || info != nil {
 		t.Fatal("REL001_KILL_UNEXPECTED_HELPER_ARTIFACT")
 	}
 	return builtArtifacts{mindweaver: binaryPath}

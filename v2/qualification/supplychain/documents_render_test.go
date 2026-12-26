@@ -116,7 +116,7 @@ func renderSPDX(inventory releaseInventory, inventorySHA string) ([]byte, error)
 	}
 	document := spdxDocument{
 		SPDXVersion: spdxVersion, DataLicense: "CC0-1.0", SPDXID: "SPDXRef-DOCUMENT",
-		Name: "MindWeaver dual-PE SBOM", DocumentNamespace: namespace,
+		Name: "MindWeaver macOS arm64 SBOM", DocumentNamespace: namespace,
 		CreationInfo: spdxCreationInfo{Created: inventory.Creation.Timestamp, Creators: []string{qualificationToolCreator()}},
 	}
 	productID := "SPDXRef-Product"

@@ -22,14 +22,14 @@ import (
 
 const modulePath = "github.com/mt-hub8/MindWeaver/v2"
 
-var expectedWindowsModules = map[string][]string{
-	"mindweaver.exe": {
+var expectedMacModules = map[string][]string{
+	"mindweaver": {
 		"github.com/ncruces/go-sqlite3@v0.35.3",
 		"github.com/ncruces/go-sqlite3-wasm/v3@v3.2.35304",
 		"github.com/ncruces/julianday@v1.0.0",
 		"golang.org/x/sys@v0.47.0",
 	},
-	"mindweaver-pdf.exe": {
+	"mindweaver-pdf": {
 		"github.com/mgilbir/formalis@v0.3.1",
 		"github.com/mgilbir/golittlecms@v0.0.0-20260727161601-f6af7cfe1556",
 		"github.com/mgilbir/gopenjpeg@v0.0.0-20260727163526-8a139bc479b2",
@@ -37,7 +37,7 @@ var expectedWindowsModules = map[string][]string{
 	},
 }
 
-var expectedWindowsModuleSums = map[string]string{
+var expectedMacModuleSums = map[string]string{
 	"github.com/mgilbir/formalis@v0.3.1":                                "h1:NyYe/EcRYJ2jUjgaZG98lNXgJ7H+jgy6mq7HXOnQxl8=",
 	"github.com/mgilbir/golittlecms@v0.0.0-20260727161601-f6af7cfe1556": "h1:2ZUsOgMhxpHCYC8jyzeEnJZFLYGbXhqjAJWJBvY8q4U=",
 	"github.com/mgilbir/gopenjpeg@v0.0.0-20260727163526-8a139bc479b2":   "h1:kdDIM4JNxn9gsRk5Zo6mtmcFpBqnl9gTVUwf9t6lIRk=",
@@ -129,10 +129,10 @@ func TestPDFExtractionDirectImportAllowlist(t *testing.T) {
 	}
 }
 
-func TestWindowsAMD64PDFDependencyGraph(t *testing.T) {
+func TestMacOSPDFDependencyGraph(t *testing.T) {
 	root := moduleRoot(t)
 	goTool := nestedGoTool(t)
-	environment := hermeticBuildEnvironment("windows", "amd64")
+	environment := hermeticBuildEnvironment("darwin", "arm64")
 
 	protocolGraph := listDependencyGraph(t, goTool, root, environment, "./internal/pdfextract/protocol")
 	assertPackageBoundary(t, protocolGraph,
@@ -142,9 +142,9 @@ func TestWindowsAMD64PDFDependencyGraph(t *testing.T) {
 	clientGraph := listDependencyGraph(t, goTool, root, environment, "./internal/pdfextract/client")
 	assertPackageBoundary(t, clientGraph,
 		[]string{modulePath + "/internal/pdfextract/client", modulePath + "/internal/pdfextract/protocol"},
-		[]string{"golang.org/x/sys"},
+		nil,
 	)
-	assertGraphContains(t, clientGraph, "os/exec", "golang.org/x/sys/windows")
+	assertGraphContains(t, clientGraph, "os/exec")
 	assertGraphExcludes(t, clientGraph, modulePath+"/internal/pdfextract/parser", "github.com/mgilbir/pdf0")
 	parserGraph := listDependencyGraph(t, goTool, root, environment, "./internal/pdfextract/parser")
 	assertPackageBoundary(t, parserGraph,
@@ -193,8 +193,8 @@ func TestWindowsAMD64PDFDependencyGraph(t *testing.T) {
 		name   string
 		target string
 	}{
-		{name: "mindweaver.exe", target: "./cmd/mindweaver"},
-		{name: "mindweaver-pdf.exe", target: "./cmd/mindweaver-pdf"},
+		{name: "mindweaver", target: "./cmd/mindweaver"},
+		{name: "mindweaver-pdf", target: "./cmd/mindweaver-pdf"},
 	}
 	for _, artifact := range artifacts {
 		t.Run(artifact.name, func(t *testing.T) {
@@ -219,19 +219,19 @@ func TestWindowsAMD64PDFDependencyGraph(t *testing.T) {
 					t.Fatalf("%s contains module replacement for %s", artifact.name, dependency.Path)
 				}
 				key := dependency.Path + "@" + dependency.Version
-				if dependency.Sum != expectedWindowsModuleSums[key] {
+				if dependency.Sum != expectedMacModuleSums[key] {
 					t.Fatalf("%s module sum for %s = %q", artifact.name, key, dependency.Sum)
 				}
 				got = append(got, key)
 			}
 			sort.Strings(got)
-			want := append([]string(nil), expectedWindowsModules[artifact.name]...)
+			want := append([]string(nil), expectedMacModules[artifact.name]...)
 			sort.Strings(want)
 			if strings.Join(got, "\n") != strings.Join(want, "\n") {
 				t.Fatalf("%s module closure:\n got %q\nwant %q", artifact.name, got, want)
 			}
 			t.Logf("%s module closure: %s", artifact.name, strings.Join(got, ", "))
-			if artifact.name == "mindweaver-pdf.exe" {
+			if artifact.name == "mindweaver-pdf" {
 				assertNoHelperFilesystemSymbols(t, goTool, path, environment)
 			}
 		})
@@ -325,7 +325,7 @@ func assertNoHelperFilesystemSymbols(t *testing.T, goTool, executable string, en
 		"os.WriteFile",
 	} {
 		if bytes.Contains(output, []byte(forbidden)) {
-			t.Errorf("helper PE retains forbidden filesystem symbol %s", forbidden)
+			t.Errorf("Mac helper retains forbidden filesystem symbol %s", forbidden)
 		}
 	}
 }
@@ -408,7 +408,7 @@ func assertPackageBoundary(t *testing.T, graph map[string]listedPackage, firstPa
 
 func assertBuildSettings(t *testing.T, name string, information *buildinfo.BuildInfo) {
 	t.Helper()
-	want := map[string]string{"GOOS": "windows", "GOARCH": "amd64", "CGO_ENABLED": "0", "-trimpath": "true"}
+	want := map[string]string{"GOOS": "darwin", "GOARCH": "arm64", "GOARM64": "v8.0", "CGO_ENABLED": "0", "-trimpath": "true"}
 	got := make(map[string]string)
 	for _, setting := range information.Settings {
 		got[setting.Key] = setting.Value
@@ -461,6 +461,7 @@ func hermeticBuildEnvironment(goos, goarch string) []string {
 		"CGO_ENABLED":  "0",
 		"GOARCH":       goarch,
 		"GOAMD64":      "v1",
+		"GOARM64":      "v8.0",
 		"GOENV":        "off",
 		"GOEXPERIMENT": "",
 		"GOFIPS140":    "off",

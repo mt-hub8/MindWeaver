@@ -2,10 +2,10 @@
   "spdxVersion": "SPDX-2.3",
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
-  "name": "MindWeaver dual-PE SBOM",
-  "documentNamespace": "https://spdx.org/spdxdocs/mindweaver-b21e997b6da6b2e9cd992386b41ecc982be7d73090d82fb032b94e7c0794468a",
+  "name": "MindWeaver macOS arm64 SBOM",
+  "documentNamespace": "https://spdx.org/spdxdocs/mindweaver-555d5a17c5c3f61d49a84c41dc871e55436975e18898f05bb617ebde176e2fc0",
   "creationInfo": {
-    "created": "2026-08-29T04:33:41Z",
+    "created": "2026-12-26T13:40:35Z",
     "creators": [
       "Tool: MindWeaver supply-chain qualification-1.0.0"
     ]
@@ -66,9 +66,9 @@
       "comment": "License expression is a reviewed candidate from hash-bound upstream evidence, not a legal conclusion. Go module h1 (not a raw SHA-256): h1:NyYe/EcRYJ2jUjgaZG98lNXgJ7H+jgy6mq7HXOnQxl8= Evidence inventory bindings (not analyzed package files): module-cache/github.com/mgilbir/formalis@v0.3.1/LICENSE@sha256:4e9651455e1b761ed462c50f60c4618c8985f46404e8db467def14848e77725a"
     },
     {
-      "name": "mindweaver-pdf.exe",
-      "SPDXID": "SPDXRef-3d974cb4e156c414fd79dea6",
-      "versionInfo": "0.0.0-qualification.3c7e92a",
+      "name": "mindweaver",
+      "SPDXID": "SPDXRef-3cfda36a271dc21c2476e069",
+      "versionInfo": "0.0.0-qualification.8b3a379",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -77,10 +77,10 @@
       "checksums": [
         {
           "algorithm": "SHA256",
-          "checksumValue": "b9cc03b7c139e9fadde86f2ec9564dbe368d85822bd96ac64385e7aa75827384"
+          "checksumValue": "96302045955c7432da7acde5dd71b539dc63fffaf7d26409e72b05287dc9418d"
         }
       ],
-      "sourceInfo": "repository=github.com/mt-hub8/MindWeaver; revision=3c7e92a1848ee7e37e579467428d99f7a7f93e6a; moduleTree=git-sha1:e267e3f0c7028b1033a4fa563fee5cc1e20a2aec; productionSourceUnionSHA256=9c25ef153b24cd06beb6417286e384fcc44def6b49335f4887e0b6812c851c6a; attestation=reviewed qualification input; not independently derived from Git in standalone validation; mainPackage=github.com/mt-hub8/MindWeaver/v2/cmd/mindweaver-pdf"
+      "sourceInfo": "repository=github.com/mt-hub8/MindWeaver; revision=8b3a37971731f1280cb57b6a48d479e6eab0e89c; moduleTree=git-sha1:d9f47ba2c204c5011042c51bf28a3b8b67cb535c; productionSourceUnionSHA256=19bc86ecbd680fee90b69b929aacfedbe6f1e824a9226981e96d44250201e1b9; attestation=reviewed qualification input; not independently derived from Git in standalone validation; mainPackage=github.com/mt-hub8/MindWeaver/v2/cmd/mindweaver"
     },
     {
       "name": "github.com/ncruces/go-sqlite3",
@@ -119,23 +119,6 @@
       "comment": "License expression is a reviewed candidate from hash-bound upstream evidence, not a legal conclusion. Go module h1 (not a raw SHA-256): h1:fH0OKwa7NWvniGQtxdJRxAgkBMolni2BjDHaWTxqt7M= Evidence inventory bindings (not analyzed package files): module-cache/github.com/ncruces/julianday@v1.0.0/LICENSE@sha256:38ae43959daf953a393a585b2988672cb65a5a541aca0d0be5e72595a0a16883"
     },
     {
-      "name": "mindweaver.exe",
-      "SPDXID": "SPDXRef-51694530710b344963b025a3",
-      "versionInfo": "0.0.0-qualification.3c7e92a",
-      "downloadLocation": "NOASSERTION",
-      "filesAnalyzed": false,
-      "licenseConcluded": "NOASSERTION",
-      "licenseDeclared": "NOASSERTION",
-      "copyrightText": "NOASSERTION",
-      "checksums": [
-        {
-          "algorithm": "SHA256",
-          "checksumValue": "8c508a66f73068563087da55c647f07153f55c28898f187eda805640b77c7b22"
-        }
-      ],
-      "sourceInfo": "repository=github.com/mt-hub8/MindWeaver; revision=3c7e92a1848ee7e37e579467428d99f7a7f93e6a; moduleTree=git-sha1:e267e3f0c7028b1033a4fa563fee5cc1e20a2aec; productionSourceUnionSHA256=9c25ef153b24cd06beb6417286e384fcc44def6b49335f4887e0b6812c851c6a; attestation=reviewed qualification input; not independently derived from Git in standalone validation; mainPackage=github.com/mt-hub8/MindWeaver/v2/cmd/mindweaver"
-    },
-    {
       "name": "github.com/mgilbir/pdf0",
       "SPDXID": "SPDXRef-5329db630251aa722447b919",
       "versionInfo": "v0.1.0",
@@ -152,6 +135,23 @@
         }
       ],
       "comment": "License expression is a reviewed candidate from hash-bound upstream evidence, not a legal conclusion. Go module h1 (not a raw SHA-256): h1:rfBK18bcQ4kHQTXBmriAb07TafhG2w1fLflq9lHgaG4= Evidence inventory bindings (not analyzed package files): module-cache/github.com/mgilbir/pdf0@v0.1.0/LICENSE@sha256:4e9651455e1b761ed462c50f60c4618c8985f46404e8db467def14848e77725a"
+    },
+    {
+      "name": "mindweaver-pdf",
+      "SPDXID": "SPDXRef-58dd868ce827881b03dd755b",
+      "versionInfo": "0.0.0-qualification.8b3a379",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "3c27899e634c1be7374be9a9aee5c5318e97990c2c0fcd3d60cadfe967cccfbc"
+        }
+      ],
+      "sourceInfo": "repository=github.com/mt-hub8/MindWeaver; revision=8b3a37971731f1280cb57b6a48d479e6eab0e89c; moduleTree=git-sha1:d9f47ba2c204c5011042c51bf28a3b8b67cb535c; productionSourceUnionSHA256=19bc86ecbd680fee90b69b929aacfedbe6f1e824a9226981e96d44250201e1b9; attestation=reviewed qualification input; not independently derived from Git in standalone validation; mainPackage=github.com/mt-hub8/MindWeaver/v2/cmd/mindweaver-pdf"
     },
     {
       "name": "golang.org/x/sys",
@@ -192,14 +192,14 @@
     {
       "name": "MindWeaver",
       "SPDXID": "SPDXRef-Product",
-      "versionInfo": "0.0.0-qualification.3c7e92a",
+      "versionInfo": "0.0.0-qualification.8b3a379",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "NOASSERTION",
       "copyrightText": "NOASSERTION",
       "comment": "Pre-package supply-chain qualification blocked: FIXTURE_REGENERATION_NOT_IMPLEMENTED,PROJECT_LICENSE_MISSING,RELEASE_METADATA_MISSING,SOURCE_REVISION_ATTESTATION_MISSING,VULNERABILITY_EVIDENCE_MISSING",
-      "sourceInfo": "repository=github.com/mt-hub8/MindWeaver; revision=3c7e92a1848ee7e37e579467428d99f7a7f93e6a; moduleTree=git-sha1:e267e3f0c7028b1033a4fa563fee5cc1e20a2aec; productionSourceUnionSHA256=9c25ef153b24cd06beb6417286e384fcc44def6b49335f4887e0b6812c851c6a; attestation=reviewed qualification input; not independently derived from Git in standalone validation"
+      "sourceInfo": "repository=github.com/mt-hub8/MindWeaver; revision=8b3a37971731f1280cb57b6a48d479e6eab0e89c; moduleTree=git-sha1:d9f47ba2c204c5011042c51bf28a3b8b67cb535c; productionSourceUnionSHA256=19bc86ecbd680fee90b69b929aacfedbe6f1e824a9226981e96d44250201e1b9; attestation=reviewed qualification input; not independently derived from Git in standalone validation"
     },
     {
       "name": "Go runtime",
@@ -240,54 +240,54 @@
   ],
   "relationships": [
     {
-      "spdxElementId": "SPDXRef-3d974cb4e156c414fd79dea6",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-0cbd9072b59d722b6db07707"
-    },
-    {
-      "spdxElementId": "SPDXRef-3d974cb4e156c414fd79dea6",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-2e5c72f4aca1d151f33ef2d9"
-    },
-    {
-      "spdxElementId": "SPDXRef-3d974cb4e156c414fd79dea6",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-5329db630251aa722447b919"
-    },
-    {
-      "spdxElementId": "SPDXRef-3d974cb4e156c414fd79dea6",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-a198b21b99676eb0ac289b62"
-    },
-    {
-      "spdxElementId": "SPDXRef-3d974cb4e156c414fd79dea6",
-      "relationshipType": "DEPENDS_ON",
-      "relatedSpdxElement": "SPDXRef-d96d9407449b661d6fba447a"
-    },
-    {
-      "spdxElementId": "SPDXRef-51694530710b344963b025a3",
+      "spdxElementId": "SPDXRef-3cfda36a271dc21c2476e069",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-411354e2d4cf6e798cd25087"
     },
     {
-      "spdxElementId": "SPDXRef-51694530710b344963b025a3",
+      "spdxElementId": "SPDXRef-3cfda36a271dc21c2476e069",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-4a5ea710f7a559c6fd17e646"
     },
     {
-      "spdxElementId": "SPDXRef-51694530710b344963b025a3",
+      "spdxElementId": "SPDXRef-3cfda36a271dc21c2476e069",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-93a90b14b5dd68acad4b1b3e"
     },
     {
-      "spdxElementId": "SPDXRef-51694530710b344963b025a3",
+      "spdxElementId": "SPDXRef-3cfda36a271dc21c2476e069",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-96f978a110f728aa765a7fbc"
     },
     {
-      "spdxElementId": "SPDXRef-51694530710b344963b025a3",
+      "spdxElementId": "SPDXRef-3cfda36a271dc21c2476e069",
       "relationshipType": "DEPENDS_ON",
       "relatedSpdxElement": "SPDXRef-a198b21b99676eb0ac289b62"
+    },
+    {
+      "spdxElementId": "SPDXRef-58dd868ce827881b03dd755b",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-0cbd9072b59d722b6db07707"
+    },
+    {
+      "spdxElementId": "SPDXRef-58dd868ce827881b03dd755b",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-2e5c72f4aca1d151f33ef2d9"
+    },
+    {
+      "spdxElementId": "SPDXRef-58dd868ce827881b03dd755b",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-5329db630251aa722447b919"
+    },
+    {
+      "spdxElementId": "SPDXRef-58dd868ce827881b03dd755b",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-a198b21b99676eb0ac289b62"
+    },
+    {
+      "spdxElementId": "SPDXRef-58dd868ce827881b03dd755b",
+      "relationshipType": "DEPENDS_ON",
+      "relatedSpdxElement": "SPDXRef-d96d9407449b661d6fba447a"
     },
     {
       "spdxElementId": "SPDXRef-96f978a110f728aa765a7fbc",
@@ -302,12 +302,12 @@
     {
       "spdxElementId": "SPDXRef-Product",
       "relationshipType": "CONTAINS",
-      "relatedSpdxElement": "SPDXRef-3d974cb4e156c414fd79dea6"
+      "relatedSpdxElement": "SPDXRef-3cfda36a271dc21c2476e069"
     },
     {
       "spdxElementId": "SPDXRef-Product",
       "relationshipType": "CONTAINS",
-      "relatedSpdxElement": "SPDXRef-51694530710b344963b025a3"
+      "relatedSpdxElement": "SPDXRef-58dd868ce827881b03dd755b"
     }
   ],
   "hasExtractedLicensingInfos": [

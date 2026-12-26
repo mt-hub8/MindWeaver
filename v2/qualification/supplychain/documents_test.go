@@ -3,9 +3,9 @@ package supplychain
 import (
 	"bytes"
 	"errors"
-	"io"
+
 	"os"
-	"os/exec"
+
 	"path/filepath"
 	"slices"
 	"sort"
@@ -22,14 +22,15 @@ const (
 	releaseMetadataMissing            = "RELEASE_METADATA_MISSING"
 	sourceRevisionAttestationMissing  = "SOURCE_REVISION_ATTESTATION_MISSING"
 	vulnerabilityEvidenceMissing      = "VULNERABILITY_EVIDENCE_MISSING"
-	qualificationSourceDateEpoch      = int64(1787978021)
-	qualificationRevision             = "3c7e92a1848ee7e37e579467428d99f7a7f93e6a"
-	qualificationModuleTree           = "git-sha1:e267e3f0c7028b1033a4fa563fee5cc1e20a2aec"
-	qualificationSourceUnion          = buildpins.SourceUnionSHA256
-	qualificationVersion              = "0.0.0-qualification.3c7e92a"
-	qualificationGeneratorName        = "MindWeaver supply-chain qualification"
-	qualificationGeneratorVersion     = "1.0.0"
-	spdxVersion                       = "SPDX-2.3"
+	// This is the source baseline for the fixture, independent of release metadata.
+	qualificationSourceDateEpoch  = int64(1798292435)
+	qualificationRevision         = "8b3a37971731f1280cb57b6a48d479e6eab0e89c"
+	qualificationModuleTree       = "git-sha1:d9f47ba2c204c5011042c51bf28a3b8b67cb535c"
+	qualificationSourceUnion      = buildpins.SourceUnionSHA256
+	qualificationVersion          = "0.0.0-qualification.8b3a379"
+	qualificationGeneratorName    = "MindWeaver supply-chain qualification"
+	qualificationGeneratorVersion = "1.0.0"
+	spdxVersion                   = "SPDX-2.3"
 )
 
 type generatedDocument struct {
@@ -74,30 +75,7 @@ func assertDerivedSupplyChainDocuments(t *testing.T, root, moduleCache, goTool s
 		}
 	}
 	assertCommittedDocuments(t, root, documents)
-	assertOfficialSchemaValidation(t, root, environment)
-}
-
-func assertOfficialSchemaValidation(t *testing.T, root string, environment []string) {
-	t.Helper()
-	powerShell, err := exec.LookPath("pwsh")
-	if err != nil {
-		t.Fatal("OFFICIAL_SCHEMA_VALIDATOR_UNAVAILABLE")
-	}
-	info, err := os.Lstat(powerShell)
-	if err != nil || !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 {
-		t.Fatal("OFFICIAL_SCHEMA_VALIDATOR_UNAVAILABLE")
-	}
-	command := exec.CommandContext(
-		t.Context(), powerShell, "-NoLogo", "-NoProfile", "-NonInteractive", "-File",
-		filepath.Join(root, "qualification", "supplychain", "validate_official_schemas.ps1"),
-		"-ModuleRoot", root,
-	)
-	command.Env = environmentWith(environment, map[string]string{"POWERSHELL_TELEMETRY_OPTOUT": "1"})
-	command.Stdout = io.Discard
-	command.Stderr = io.Discard
-	if err := command.Run(); err != nil {
-		t.Fatal("OFFICIAL_SCHEMA_VALIDATION_FAILED")
-	}
+	assertOfficialSchemaValidation(t, root)
 }
 
 func assertCommittedDocuments(t *testing.T, root string, documents []generatedDocument) {
@@ -115,7 +93,7 @@ func assertCommittedDocuments(t *testing.T, root string, documents []generatedDo
 			t.Fatal(err)
 		}
 		if !bytes.Equal(actual, document.Data) {
-			t.Fatalf("committed %s is not derived from the real dual-PE inventory", document.Name)
+			t.Fatalf("committed %s is not derived from the macOS inventory", document.Name)
 		}
 	}
 	gotNames := make([]string, 0, len(entries))
@@ -157,7 +135,7 @@ func reviewedInventory(t *testing.T, root string) releaseInventory {
 }
 
 // This portable check verifies deterministic candidate documents only. The
-// Windows build, official schema validator, and release authority gates remain
+// macOS build, official schema validator, and release authority gates remain
 // mandatory in TestPrepackageSupplyChainInputClosure.
 func TestCommittedSupplyChainDocumentsMatchReviewedInventory(t *testing.T) {
 	root := moduleRoot(t)

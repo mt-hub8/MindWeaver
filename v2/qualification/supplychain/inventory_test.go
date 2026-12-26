@@ -1,15 +1,9 @@
 package supplychain
 
 import (
-	"bufio"
-	"bytes"
-	"crypto/sha256"
-	"debug/buildinfo"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"runtime/debug"
@@ -63,13 +57,13 @@ type runtimeContract struct {
 }
 
 // This contract is a pre-package input boundary, not a release result. It
-// derives the shipped module sets from real PE build information and then
+// derives the shipped module sets from real Mach-O build information and then
 // keeps authority-owned inputs as explicit blockers. It never emits an SBOM,
 // NOTICE, signature, installer, or release PASS artifact.
 
 var artifactContracts = []artifactContract{
 	{
-		name: "mindweaver.exe", size: buildpins.AppSize,
+		name: "mindweaver", size: buildpins.AppSize,
 		sha256: buildpins.AppSHA256,
 		modules: []string{
 			"github.com/ncruces/go-sqlite3-wasm/v3@v3.2.35304",
@@ -79,7 +73,7 @@ var artifactContracts = []artifactContract{
 		},
 	},
 	{
-		name: "mindweaver-pdf.exe", size: buildpins.PDFSize,
+		name: "mindweaver-pdf", size: buildpins.PDFSize,
 		sha256: buildpins.PDFSHA256,
 		modules: []string{
 			"github.com/mgilbir/formalis@v0.3.1",
@@ -160,18 +154,16 @@ var goRuntimeContract = runtimeContract{
 	},
 }
 
-// The two prepackaging checks run the PE files and validate the pinned
-// Windows toolchain and PowerShell schemas. Cross-builds run on every host
-// in qualification/production, along with the portable inventory checks here.
-func requireWindowsPrepackage(t *testing.T) {
+// These tests execute the packaged commands and inspect the native toolchain.
+func requireAppleSilicon(t *testing.T) {
 	t.Helper()
-	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
-		t.Skip("prepackaging requires the Windows amd64 runner")
+	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
+		t.Skip("prepackaging requires an Apple silicon Mac")
 	}
 }
 
 func TestPrepackageSupplyChainInputClosure(t *testing.T) {
-	requireWindowsPrepackage(t)
+	requireAppleSilicon(t)
 	root := moduleRoot(t)
 	goTool := selectedGoTool(t)
 	environment, moduleCache := moduleBuildEnvironment(t, goTool)
@@ -231,9 +223,9 @@ func TestPrepackageInventoryStructuralMutationsFailClosed(t *testing.T) {
 		requireErrorContains(t, validateArtifactMapping(actual, mutantArtifacts, moduleContracts), "unknown module")
 	})
 
-	t.Run("wrong PE mapping", func(t *testing.T) {
+	t.Run("wrong executable mapping", func(t *testing.T) {
 		actual := expectedArtifactMapping(artifactContracts)
-		actual["mindweaver.exe"][0] = "github.com/mgilbir/pdf0@v0.1.0"
+		actual["mindweaver"][0] = "github.com/mgilbir/pdf0@v0.1.0"
 		requireErrorContains(t, validateArtifactMapping(actual, artifactContracts, moduleContracts), "module mapping")
 	})
 
@@ -258,124 +250,6 @@ func TestPrepackageInventoryStructuralMutationsFailClosed(t *testing.T) {
 		mutant[0].files[0].sha256 = mutant[0].h1
 		requireErrorContains(t, validateContractShape(mutant, goRuntimeContract), "raw evidence SHA-256")
 	})
-}
-
-func buildArtifact(t *testing.T, goTool, root, outputRoot string, environment []string, artifact artifactContract) (builtArtifact, error) {
-	t.Helper()
-	target, _, err := artifactTarget(artifact)
-	if err != nil {
-		return builtArtifact{}, err
-	}
-	output := filepath.Join(outputRoot, artifact.name)
-	result := runBoundedProcess(
-		t.Context(), prepackageBuildTimeout, maxBuildOutputBytes,
-		goTool, []string{"build", "-trimpath", "-buildvcs=false", "-o", output, target}, root, environment,
-	)
-	if err := validateBuildProcessResult(artifact.name, result); err != nil {
-		return builtArtifact{}, err
-	}
-	contents, err := readBoundedArtifact(output)
-	if err != nil {
-		return builtArtifact{}, fmt.Errorf("%s: ARTIFACT_INSPECTION_FAILED", artifact.name)
-	}
-	if len(contents) < 2 || string(contents[:2]) != "MZ" {
-		return builtArtifact{}, fmt.Errorf("%s: ARTIFACT_NOT_WINDOWS_PE", artifact.name)
-	}
-	digestBytes := sha256.Sum256(contents)
-	digest := hex.EncodeToString(digestBytes[:])
-	if int64(len(contents)) != artifact.size || digest != artifact.sha256 {
-		return builtArtifact{}, fmt.Errorf("%s: ARTIFACT_IDENTITY_MISMATCH", artifact.name)
-	}
-	information, err := buildinfo.Read(bytes.NewReader(contents))
-	if err != nil {
-		return builtArtifact{}, fmt.Errorf("%s: BUILDINFO_UNREADABLE", artifact.name)
-	}
-	if information.GoVersion != goRuntimeContract.goVersion {
-		return builtArtifact{}, fmt.Errorf("%s: BUILDINFO_GO_VERSION_MISMATCH", artifact.name)
-	}
-	modules, err := modulesFromBuildInfo(information, artifact)
-	if err != nil {
-		return builtArtifact{}, fmt.Errorf("%s: BUILDINFO_CONTRACT_MISMATCH", artifact.name)
-	}
-	return builtArtifact{name: artifact.name, path: output, size: int64(len(contents)), sha256: digest, modules: modules}, nil
-}
-
-func modulesFromBuildInfo(information *buildinfo.BuildInfo, artifact artifactContract) ([]string, error) {
-	_, stem, err := artifactTarget(artifact)
-	if err != nil {
-		return nil, err
-	}
-	wantMainPackage := modulePath + "/cmd/" + stem
-	if information.Path != wantMainPackage {
-		return nil, fmt.Errorf("%s main package = %q, want %q", artifact.name, information.Path, wantMainPackage)
-	}
-	if information.Main.Path != modulePath {
-		return nil, fmt.Errorf("%s main module = %q, want %q", artifact.name, information.Main.Path, modulePath)
-	}
-	settings := make(map[string]string)
-	for _, setting := range information.Settings {
-		if strings.HasPrefix(setting.Key, "vcs") {
-			return nil, fmt.Errorf("%s retained forbidden VCS build setting %s", artifact.name, setting.Key)
-		}
-		settings[setting.Key] = setting.Value
-	}
-	for key, want := range map[string]string{
-		"GOOS": "windows", "GOARCH": "amd64", "CGO_ENABLED": "0", "-trimpath": "true",
-	} {
-		if settings[key] != want {
-			return nil, fmt.Errorf("%s build setting %s = %q, want %q", artifact.name, key, settings[key], want)
-		}
-	}
-	modules := make([]string, 0, len(information.Deps))
-	for _, dependency := range information.Deps {
-		if dependency.Replace != nil {
-			return nil, fmt.Errorf("%s contains replacement for %s", artifact.name, dependency.Path)
-		}
-		key := dependency.Path + "@" + dependency.Version
-		if dependency.Sum != moduleContractSum(key) {
-			return nil, fmt.Errorf("%s buildinfo sum for %s = %q", artifact.name, key, dependency.Sum)
-		}
-		modules = append(modules, key)
-	}
-	sort.Strings(modules)
-	return modules, nil
-}
-
-func artifactTarget(artifact artifactContract) (target, stem string, err error) {
-	if filepath.Ext(artifact.name) != ".exe" {
-		return "", "", fmt.Errorf("artifact name %q does not have the exact .exe suffix", artifact.name)
-	}
-	stem = strings.TrimSuffix(artifact.name, ".exe")
-	if stem == "" || stem != filepath.Base(stem) || strings.ToLower(stem) != stem {
-		return "", "", fmt.Errorf("artifact name %q does not derive one safe command stem", artifact.name)
-	}
-	return "./cmd/" + stem, stem, nil
-}
-
-func validBuildInfo(artifact artifactContract) *buildinfo.BuildInfo {
-	_, stem, err := artifactTarget(artifact)
-	if err != nil {
-		panic(err)
-	}
-	information := &buildinfo.BuildInfo{
-		GoVersion: goRuntimeContract.goVersion,
-		Path:      modulePath + "/cmd/" + stem,
-		Main:      debug.Module{Path: modulePath, Version: "(devel)"},
-		Settings: []debug.BuildSetting{
-			{Key: "GOOS", Value: "windows"},
-			{Key: "GOARCH", Value: "amd64"},
-			{Key: "CGO_ENABLED", Value: "0"},
-			{Key: "-trimpath", Value: "true"},
-		},
-	}
-	for _, key := range artifact.modules {
-		path, version, found := strings.Cut(key, "@")
-		if !found {
-			panic("invalid test artifact module " + key)
-		}
-		information.Deps = append(information.Deps, &debug.Module{Path: path, Version: version, Sum: moduleContractSum(key)})
-	}
-	return information
 }
 
 func requireErrorContains(t *testing.T, err error, fragment string) {
@@ -431,7 +305,7 @@ func validateArtifactMapping(actual map[string][]string, artifacts []artifactCon
 		return fmt.Errorf("artifact inventory exact-set = %q, want %q", gotNames, wantNames)
 	}
 	if len(shipped) != len(knownModules) {
-		return errors.New("legal evidence contains a module that is not linked into either shipped PE")
+		return errors.New("legal evidence contains a module that is not linked into either executable")
 	}
 	return nil
 }
@@ -464,267 +338,4 @@ func moduleContractSum(key string) string {
 
 func moduleCacheDirectory(moduleCache string, module moduleContract) string {
 	return filepath.Join(moduleCache, filepath.FromSlash(module.path+"@"+module.version))
-}
-
-func validateModuleCacheEvidence(moduleCache string, modules []moduleContract, sums map[string]string) error {
-	for _, module := range modules {
-		key := module.path + "@" + module.version
-		if sums[key] != module.h1 {
-			return fmt.Errorf("go.sum %s = %q, want %q", key, sums[key], module.h1)
-		}
-		for _, evidence := range module.files {
-			path := filepath.Join(moduleCacheDirectory(moduleCache, module), evidence.name)
-			if err := validateFile(path, evidence); err != nil {
-				return fmt.Errorf("%s evidence %s: %w", key, evidence.name, err)
-			}
-		}
-	}
-	return nil
-}
-
-func validateGoRuntime(t *testing.T, goTool string, environment []string, contract runtimeContract) error {
-	t.Helper()
-	command := exec.CommandContext(t.Context(), goTool, "version")
-	command.Env = environment
-	versionBytes, err := command.Output()
-	if err != nil {
-		return err
-	}
-	wantVersion := "go version " + contract.goVersion + " windows/amd64"
-	if strings.TrimSpace(string(versionBytes)) != wantVersion {
-		return fmt.Errorf("selected toolchain = %q, want %q", strings.TrimSpace(string(versionBytes)), wantVersion)
-	}
-	command = exec.CommandContext(t.Context(), goTool, "env", "GOROOT")
-	command.Env = environment
-	rootBytes, err := command.Output()
-	if err != nil {
-		return err
-	}
-	root := strings.TrimSpace(string(rootBytes))
-	if root == "" || !filepath.IsAbs(root) {
-		return fmt.Errorf("selected toolchain returned invalid GOROOT %q", root)
-	}
-	for _, evidence := range contract.files {
-		if err := validateFile(filepath.Join(root, evidence.name), evidence); err != nil {
-			return fmt.Errorf("Go runtime evidence %s: %w", evidence.name, err)
-		}
-	}
-	return nil
-}
-
-func validateFile(path string, contract fileContract) error {
-	info, err := os.Lstat(path)
-	if err != nil {
-		return err
-	}
-	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() != contract.size {
-		return fmt.Errorf("not the expected bounded regular file")
-	}
-	contents, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	digest := sha256.Sum256(contents)
-	if hex.EncodeToString(digest[:]) != contract.sha256 {
-		return fmt.Errorf("raw SHA-256 mismatch")
-	}
-	return nil
-}
-
-func validateContractShape(modules []moduleContract, runtime runtimeContract) error {
-	seen := make(map[string]bool, len(modules))
-	for _, module := range modules {
-		key := module.path + "@" + module.version
-		moduleFilePath := filepath.FromSlash(module.path)
-		if seen[key] || module.path == "" || module.version == "" || !strings.HasPrefix(module.h1, "h1:") ||
-			filepath.IsAbs(moduleFilePath) || filepath.Clean(moduleFilePath) == ".." || strings.HasPrefix(filepath.Clean(moduleFilePath), ".."+string(filepath.Separator)) {
-			return fmt.Errorf("invalid or duplicate module evidence contract %q", key)
-		}
-		seen[key] = true
-		for _, evidence := range module.files {
-			if err := validateFileContractShape(evidence); err != nil {
-				return fmt.Errorf("%s evidence %s: %w", key, evidence.name, err)
-			}
-		}
-	}
-	if runtime.goVersion != "go1.27.0" {
-		return fmt.Errorf("runtime contract selects %q", runtime.goVersion)
-	}
-	for _, evidence := range runtime.files {
-		if err := validateFileContractShape(evidence); err != nil {
-			return fmt.Errorf("runtime evidence %s: %w", evidence.name, err)
-		}
-	}
-	return nil
-}
-
-func validateFileContractShape(evidence fileContract) error {
-	if evidence.name == "" || evidence.name != filepath.Base(evidence.name) || evidence.name == "." || evidence.name == ".." ||
-		evidence.size <= 0 || evidence.kind == "" {
-		return errors.New("missing name, size, or evidence kind")
-	}
-	if len(evidence.sha256) != sha256.Size*2 {
-		return errors.New("raw evidence SHA-256 must be 64 lowercase hexadecimal characters")
-	}
-	decoded, err := hex.DecodeString(evidence.sha256)
-	if err != nil || hex.EncodeToString(decoded) != evidence.sha256 {
-		return errors.New("raw evidence SHA-256 must be 64 lowercase hexadecimal characters")
-	}
-	return nil
-}
-
-func assessPrepackageBlockers(root string) ([]string, error) {
-	blockerSet := make(map[string]bool)
-	license := filepath.Join(root, "LICENSE")
-	info, err := os.Lstat(license)
-	switch {
-	case os.IsNotExist(err):
-		blockerSet[projectLicenseMissing] = true
-	case err != nil:
-		return nil, err
-	case !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0:
-		return nil, errors.New("project LICENSE is not a regular non-link file")
-	default:
-		blockerSet[projectLicenseUnreviewed] = true
-	}
-	blockers := make([]string, 0, len(blockerSet))
-	for blocker := range blockerSet {
-		blockers = append(blockers, blocker)
-	}
-	sort.Strings(blockers)
-	return blockers, nil
-}
-
-func readModuleSums(path string) (map[string]string, error) {
-	info, err := os.Lstat(path)
-	if err != nil {
-		return nil, fmt.Errorf("inspect go.sum: %w", err)
-	}
-	if !info.Mode().IsRegular() || info.Mode()&os.ModeSymlink != 0 || info.Size() > 1<<20 {
-		return nil, errors.New("go.sum is not a bounded regular non-link file")
-	}
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
-	result := make(map[string]string)
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		fields := strings.Fields(scanner.Text())
-		if len(fields) != 3 || strings.HasSuffix(fields[1], "/go.mod") {
-			continue
-		}
-		key := fields[0] + "@" + fields[1]
-		if _, exists := result[key]; exists {
-			return nil, fmt.Errorf("duplicate module sum %s", key)
-		}
-		result[key] = fields[2]
-	}
-	return result, scanner.Err()
-}
-
-func cloneModuleContracts(source []moduleContract) []moduleContract {
-	result := make([]moduleContract, len(source))
-	copy(result, source)
-	for index := range result {
-		result[index].files = append([]fileContract(nil), source[index].files...)
-	}
-	return result
-}
-
-func moduleRoot(t *testing.T) string {
-	t.Helper()
-	working, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	root := filepath.Clean(filepath.Join(working, "..", ".."))
-	if _, err := os.Stat(filepath.Join(root, "go.mod")); err != nil {
-		t.Fatalf("resolve module root: %v", err)
-	}
-	return root
-}
-
-func selectedGoTool(t *testing.T) string {
-	t.Helper()
-	configured := strings.TrimSpace(os.Getenv("MW_GO"))
-	if configured == "" {
-		var err error
-		configured, err = exec.LookPath("go")
-		if err != nil {
-			t.Fatal("Go tool is required for pre-package supply-chain qualification")
-		}
-	}
-	absolute, err := filepath.Abs(configured)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return absolute
-}
-
-func moduleBuildEnvironment(t *testing.T, goTool string) ([]string, string) {
-	t.Helper()
-	root := t.TempDir()
-	moduleCache := filepath.Join(root, "gomodcache")
-	buildCache := filepath.Join(root, "gocache")
-	goTemp := filepath.Join(root, "gotmp")
-	for _, directory := range []string{moduleCache, buildCache, goTemp} {
-		if err := os.MkdirAll(directory, 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	goRootCommand := exec.CommandContext(t.Context(), goTool, "env", "GOROOT")
-	goRootCommand.Env = environmentWith(os.Environ(), map[string]string{"GOENV": "off", "GOTOOLCHAIN": "local"})
-	goRootBytes, err := goRootCommand.Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	overrides := map[string]string{
-		"CGO_ENABLED":  "0",
-		"GOARCH":       "amd64",
-		"GOAMD64":      "v1",
-		"GOENV":        "off",
-		"GOEXPERIMENT": "",
-		"GOFIPS140":    "off",
-		"GOFLAGS":      "-mod=readonly -trimpath -buildvcs=false",
-		"GOOS":         "windows",
-		"GOROOT":       strings.TrimSpace(string(goRootBytes)),
-		"GOTOOLCHAIN":  "local",
-		"GOTELEMETRY":  "off",
-		"GOWORK":       "off",
-		"GOMODCACHE":   moduleCache,
-		"GOCACHE":      buildCache,
-		"GOTMPDIR":     goTemp,
-	}
-	return environmentWith(os.Environ(), overrides), moduleCache
-}
-
-func downloadAndVerifyModules(t *testing.T, goTool, root string, environment []string) {
-	t.Helper()
-	for _, arguments := range [][]string{{"mod", "download"}, {"mod", "verify"}} {
-		command := exec.CommandContext(t.Context(), goTool, arguments...)
-		command.Dir = root
-		command.Env = environment
-		if output, err := command.CombinedOutput(); err != nil {
-			t.Fatalf("go %s failed: %v bytes=%d", strings.Join(arguments, " "), err, len(output))
-		}
-	}
-}
-
-func environmentWith(base []string, overrides map[string]string) []string {
-	result := make([]string, 0, len(base)+len(overrides))
-	for _, entry := range base {
-		key, _, found := strings.Cut(entry, "=")
-		if found {
-			if _, replaced := overrides[strings.ToUpper(key)]; replaced {
-				continue
-			}
-		}
-		result = append(result, entry)
-	}
-	for key, value := range overrides {
-		result = append(result, key+"="+value)
-	}
-	return result
 }

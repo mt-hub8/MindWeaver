@@ -76,7 +76,7 @@ func validateSPDXDocument(inventory releaseInventory, inventorySHA string, docum
 		return err
 	}
 	if document.SPDXVersion != spdxVersion || document.DataLicense != "CC0-1.0" || document.SPDXID != "SPDXRef-DOCUMENT" ||
-		document.Name != "MindWeaver dual-PE SBOM" ||
+		document.Name != "MindWeaver macOS arm64 SBOM" ||
 		document.DocumentNamespace != wantNamespace || document.CreationInfo.Created != inventory.Creation.Timestamp ||
 		qualificationGeneratorName == "" || qualificationGeneratorVersion == "" || !slices.Equal(document.CreationInfo.Creators, []string{qualificationToolCreator()}) {
 		return errors.New("SPDX document header mismatch")

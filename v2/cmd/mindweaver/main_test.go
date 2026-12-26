@@ -200,6 +200,11 @@ func startServeHelper(t *testing.T, configPath, vaultPath string) serveHelper {
 	t.Helper()
 	command := exec.Command(os.Args[0], "-test.run=^TestServeHelperProcess$", "--", "serve", "-config", configPath, "-vault", vaultPath, "-no-browser")
 	command.Env = append(os.Environ(), "MINDWEAVER_SERVE_HELPER=1")
+	return startServeCommand(t, command)
+}
+
+func startServeCommand(t *testing.T, command *exec.Cmd) serveHelper {
+	t.Helper()
 	stdout, err := command.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)

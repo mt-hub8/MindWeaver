@@ -24,6 +24,7 @@ import (
 const coordinatorEnvironment = "MWQ_RUNTIME_PDF_COORDINATOR"
 
 func main() {
+	protocol.WatchParent()
 	if len(os.Args) == 2 && os.Args[1] == protocol.ProbeArgument {
 		if protocol.WriteProbe(os.Stdout) != nil {
 			os.Exit(1)

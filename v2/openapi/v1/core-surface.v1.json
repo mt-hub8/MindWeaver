@@ -48,7 +48,7 @@
         "platform/version"
       ],
       "public": true,
-      "sourceManifestSHA256": "589cef530c9fe5ec04ea2eb8757852bc5c61f7c86a0ff712c719d6e59ed4fa89",
+      "sourceManifestSHA256": "94dac380533b1d54bfdf6e810ed6d407d6789483dafd649de68c733b4c3a9344",
       "verbs": [
         "config",
         "help",
@@ -73,7 +73,7 @@
         "internal/pdfextract/protocol"
       ],
       "public": false,
-      "sourceManifestSHA256": "0bec9ddde1ea8778ffc3c20740ed55080d7ef0b537cfd070a2d563ccc5a087c6",
+      "sourceManifestSHA256": "c1c4931f0fb08cb423187e37da6f5e0db6c5a8264022bc301e9b61a4fab8b999",
       "verbs": []
     }
   ],

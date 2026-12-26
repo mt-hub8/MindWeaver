@@ -34,9 +34,9 @@ mkdir "$mw_build_root/gocache" "$mw_build_root/gotmp"
 
 export CGO_ENABLED=0
 export GO111MODULE=on
-# Run native tests here. The packaging gate in ci.ps1 is Windows amd64 only.
+# Use native processes for the runtime checks and pin the Apple silicon baseline.
 export GOARCH=$("$mw_go" env GOHOSTARCH)
-export GOAMD64=v1
+export GOARM64=v8.0
 export GOENV=off
 export GOEXPERIMENT=
 export GOFIPS140=off

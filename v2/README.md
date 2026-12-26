@@ -4,22 +4,13 @@ This directory is the complete Go module. Run the commands below from here or us
 
 ## Build and run
 
-Use Go 1.27.0. The module declares Go 1.26. Use Node.js 20 or newer for client tests, and Codex CLI with app-server support for the optional MCP smoke test. The application has no Node runtime dependency. The first build downloads modules and verifies their checksums.
+Use an Apple silicon Mac and Go 1.27.0. The module declares Go 1.26. Use Node.js 20 or newer for client tests, and Codex CLI with app-server support for the optional MCP smoke test. The application has no Node runtime dependency. The first build downloads modules and verifies their checksums.
 
 ```sh
-make build
-./.build/mindweaver serve -context-dir "$PWD/contexts" -no-browser
+make run
 ```
 
-On Windows with PowerShell, run these commands instead.
-
-```powershell
-go mod download
-go mod verify
-go build -mod=readonly -trimpath -buildvcs=false -o .build/mindweaver.exe ./cmd/mindweaver
-go build -mod=readonly -trimpath -buildvcs=false -o .build/mindweaver-pdf.exe ./cmd/mindweaver-pdf
-.\.build\mindweaver.exe serve -no-browser -context-dir "$PWD\contexts"
-```
+This builds the two commands under `.build/` and serves the local project with `-no-browser -context-dir "$PWD/contexts"` from the module directory. The root Makefile forwards to this directory too. Use `make build` to compile without starting a server.
 
 Open the one-use URL from the terminal. The bootstrap credential is exchanged for an in-memory session. Press Ctrl+C to shut down. A missing or incompatible PDF helper disables only text-PDF import. The main program runs without any model service.
 
@@ -68,21 +59,21 @@ Configure Ollama in the workspace for Ask and project chat. For a separate local
 
 The prompt is a UTF-8 prefix for the three-field collection search plan. The program reads the file once at startup. Without this configuration the planner falls back to saved Ollama settings. Endpoints must use a literal HTTP loopback IP address and explicit port. The MCP process has independent optional Ollama settings.
 
-### Vault recovery on Windows
+## macOS development package
 
-Use a controlled local fixed volume and a new destination. Recovery runs as a standalone command with no active Vault. The UI reads `backupAvailable` from the server. Live backup creation is unavailable on non-Windows builds.
+Run `make package-mac` to create `dist/MindWeaver-macOS-arm64.zip`. The build uses a fresh directory so live data, local configuration and stale binaries cannot enter the archive. It checks the architecture, Go linker signatures and PDF probe. This is a development build without Developer ID signing or notarization.
 
-```powershell
-.\.build\mindweaver.exe recovery verify -backup C:\absolute\backup
-.\.build\mindweaver.exe recovery restore -backup C:\absolute\backup -vault C:\absolute\new-vault
-```
+After extraction, double-click `MindWeaver.command` to run in Terminal. Its data lives in `~/Library/Application Support/MindWeaver`, independently of the app folder. For an existing source checkout use `make run` or provide the original absolute `-config` and `-context-dir` paths to `mindweaver serve -no-browser`.
+
+On macOS the workspace reports `backupAvailable: false`. Stop the service and all MCP clients before copying complete data directories. The Windows-specific backup and restore code remains in the repository.
 
 ## Verification
 
 | Command | What it checks |
 | --- | --- |
 | `make test-fast` | Commands, application packages, platform code, OpenAPI and embedded client tests when Node is present |
-| `make test` | Uncached full suite with native fuzz targets and Windows cross-builds |
+| `make test` | Uncached full suite with native fuzz targets, Mach-O build checks and dependency inventory |
+| `make test-mac-package` | Build and unpack the ZIP, check file names and digests, then start and cleanly stop twice under a disposable home |
 | `make test-codex` | Two temporary Codex threads explicitly call MCP tools. No model call is made. Set `MW_CODEX` for a custom executable. |
 | `make verify` | Toolchain, formatting, module verification, full tests, vet and both binaries |
 | `make verify-standalone` | Repeat verification on the exact tracked files extracted by Git from a clean commit |
@@ -91,24 +82,8 @@ Use `make GO=/absolute/path/to/go test-fast` for a non-default Go binary. Direct
 
 ### When a source manifest changes
 
-A change to compiled code or an embedded asset changes the command source hash, even for a file move. If the change is intentional, run `make refresh-fixtures` with Go 1.27.0 and review `git diff`. The first step cross-builds both Windows executables, inspects their packages, build metadata and symbols, and updates the command hashes and `qualification/internal/buildpins/pins.go`. The second refreshes only the build identities in the reviewed qualification inventory and derives its four documents. Keep dependency changes, route changes and release decisions under separate review.
+A change to compiled code or an embedded asset changes the command source hash, even for a file move. If the change is intentional, run `make refresh-fixtures` with Go 1.27.0 and review `git diff`. The first step builds both darwin/arm64 commands, inspects their packages, build metadata and symbols, and updates the command hashes and `qualification/internal/buildpins/pins.go`. The second refreshes only the build identities in the test inventory and derives its four documents. Review dependency changes, route changes and release decisions separately.
 
-Run `make verify` afterward. It compares two builds from empty caches and checks the committed results. Normal tests never regenerate the fixtures. The fixture command does not create release attestations or change the existing release blockers.
+Run `make verify` afterward. It compares two builds from empty caches and checks the committed results. Normal tests never regenerate fixtures. A test-only Go library validates the SBOM against the pinned SPDX 2.3 schema offline. The committed inventory and notices are development fixtures. They do not attest to a release.
 
-On a Windows host without Make, the equivalent refresh commands are
-
-```powershell
-go test -count=1 -tags=refreshfixtures -run '^TestRefreshBuildPins$' ./qualification/production
-go test -count=1 -tags=refreshfixtures -run '^TestRefreshSupplyChainFixtures$' ./qualification/supplychain
-```
-
-### Windows amd64 checks
-
-```powershell
-$go = (Get-Command go).Source
-./scripts/ci.ps1 -Go $go
-./scripts/verify-standalone.ps1 -Go $go
-./scripts/test-browser.ps1 -GoExecutable $go -SelfTest
-```
-
-The root GitHub workflow enters `v2/`. The nested workflow is for a standalone checkout of this module. The packaging checks require the pinned Windows toolchain, the Windows filesystem and PowerShell. The browser self-test uses fixtures. A successful development run does not establish real-browser, installer, signing, upgrade or clean-VM qualification. The committed supply-chain documents are test fixtures. Final licensing, release metadata and signed distribution remain separate work.
+GitHub Actions checks the module policy in the repository, verifies a tracked-only export and starts the extracted Mac package. The root workflow enters `v2/`. The nested workflow supports a standalone checkout of the module. Both run only on Apple silicon.
