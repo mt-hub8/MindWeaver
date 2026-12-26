@@ -257,6 +257,9 @@ func TestAppShutdownNeverReleaseFaultsAreBoundedAndKeepLowerResourcesOpen(t *tes
 			if _, queryErr := application.database.ListDocuments(context.Background(), 1); queryErr != nil {
 				t.Fatalf("database closed under active shutdown fault: %v", queryErr)
 			}
+			if _, queryErr := application.contextDB.Sessions(context.Background(), 0); queryErr != nil {
+				t.Fatalf("context database closed under active shutdown fault: %v", queryErr)
+			}
 			if reopened, openErr := vault.Open(application.vault.Paths().Root); !errors.Is(openErr, vault.ErrLocked) {
 				if reopened != nil {
 					_ = reopened.Close()
@@ -281,11 +284,17 @@ func TestAppShutdownNeverReleaseFaultsAreBoundedAndKeepLowerResourcesOpen(t *tes
 				application.backups.Wait(cleanupContext),
 				application.rag.Wait(cleanupContext),
 				application.assistant.Wait(cleanupContext),
+				application.answerPlans.Wait(cleanupContext),
 				application.worker.Wait(cleanupContext),
 			); cleanupErr != nil {
 				t.Fatalf("fault cleanup drain: %v", cleanupErr)
 			}
-			if cleanupErr := errors.Join(application.backups.Close(), application.database.Close(), application.vault.Close()); cleanupErr != nil {
+			if cleanupErr := errors.Join(
+				application.backups.Close(),
+				application.contextDB.Close(),
+				application.database.Close(),
+				application.vault.Close(),
+			); cleanupErr != nil {
 				t.Fatalf("fault cleanup close: %v", cleanupErr)
 			}
 		})

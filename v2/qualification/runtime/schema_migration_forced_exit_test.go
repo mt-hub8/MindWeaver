@@ -17,7 +17,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -42,10 +41,13 @@ const (
 	run002ChildVersionEnvironment = "MWQ_RUN002_CHILD_FROM_VERSION"
 	run002CapabilityFile          = ".run002-capability"
 	run002CheckpointVersion       = 1
-	run002BeforePhase             = "BEFORE_FIRST_PENDING_TRANSACTION"
-	run002AfterPhase              = "AFTER_ALL_MIGRATIONS_BEFORE_LISTENER"
-	run002ChildCheckpointTimeout  = 20 * time.Second
-	run002BlockedObservation      = 200 * time.Millisecond
+	// The parent verifies the migration set. The child must accept every
+	// historical version in that set and observe the same final schema.
+	run002CurrentSchemaVersion   = 9
+	run002BeforePhase            = "BEFORE_FIRST_PENDING_TRANSACTION"
+	run002AfterPhase             = "AFTER_ALL_MIGRATIONS_BEFORE_LISTENER"
+	run002ChildCheckpointTimeout = 20 * time.Second
+	run002BlockedObservation     = 200 * time.Millisecond
 )
 
 type run002Migration struct {
@@ -64,11 +66,8 @@ type run002Checkpoint struct {
 }
 
 func TestRUN002SchemaMigrationForcedExitMatrix(t *testing.T) {
-	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
-		t.Skip("RUN-002 forced-exit qualification requires Windows amd64")
-	}
 	migrations := loadRUN002Migrations(t)
-	if len(migrations) != 9 {
+	if len(migrations) != run002CurrentSchemaVersion {
 		t.Fatalf("RUN002_SUPPORTED_MIGRATION_SET_INVALID: got %d", len(migrations))
 	}
 	for fromVersion := 1; fromVersion < len(migrations); fromVersion++ {
@@ -213,7 +212,7 @@ func TestRUN002SchemaMigrationForcedExitChild(t *testing.T) {
 		t.Skip("authorized RUN-002 forced-exit child only")
 	}
 	fromVersion, err := strconv.Atoi(versionText)
-	if err != nil || fromVersion < 1 || fromVersion > 6 ||
+	if err != nil || fromVersion < 1 || fromVersion >= run002CurrentSchemaVersion ||
 		(phase != run002BeforePhase && phase != run002AfterPhase) ||
 		!claimRUN002Sandbox(sandbox, nonce) {
 		t.Fatal("RUN002_CHILD_AUTHORIZATION_INVALID")
@@ -247,7 +246,7 @@ func TestRUN002SchemaMigrationForcedExitChild(t *testing.T) {
 		PDFHelperPath: filepath.Join(sandbox, "missing-pdf-helper.exe"),
 		ExtraRoutes: []app.RouteRegistrar{func(*localhttp.Router) error {
 			observed, inspectErr := store.InspectSchemaVersion(t.Context(), databasePath)
-			if inspectErr != nil || observed != 7 {
+			if inspectErr != nil || observed != run002CurrentSchemaVersion {
 				return errors.New("RUN002_CHILD_MIGRATION_NOT_CURRENT")
 			}
 			writeRUN002Checkpoint(t, run002Checkpoint{
