@@ -23,11 +23,11 @@ const (
 	sourceRevisionAttestationMissing  = "SOURCE_REVISION_ATTESTATION_MISSING"
 	vulnerabilityEvidenceMissing      = "VULNERABILITY_EVIDENCE_MISSING"
 	// This is the source baseline for the fixture, independent of release metadata.
-	qualificationSourceDateEpoch  = int64(1798292435)
-	qualificationRevision         = "8b3a37971731f1280cb57b6a48d479e6eab0e89c"
-	qualificationModuleTree       = "git-sha1:d9f47ba2c204c5011042c51bf28a3b8b67cb535c"
+	qualificationSourceDateEpoch  = int64(1798294287)
+	qualificationRevision         = "6e8e90afedd911fad69d0268f61865e7723da327"
+	qualificationModuleTree       = "git-sha1:c4715b89863ab838164c64844193a847f17ffc73"
 	qualificationSourceUnion      = buildpins.SourceUnionSHA256
-	qualificationVersion          = "0.0.0-qualification.8b3a379"
+	qualificationVersion          = "0.0.0-qualification.6e8e90a"
 	qualificationGeneratorName    = "MindWeaver supply-chain qualification"
 	qualificationGeneratorVersion = "1.0.0"
 	spdxVersion                   = "SPDX-2.3"

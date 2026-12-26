@@ -3,9 +3,9 @@
   "dataLicense": "CC0-1.0",
   "SPDXID": "SPDXRef-DOCUMENT",
   "name": "MindWeaver macOS arm64 SBOM",
-  "documentNamespace": "https://spdx.org/spdxdocs/mindweaver-555d5a17c5c3f61d49a84c41dc871e55436975e18898f05bb617ebde176e2fc0",
+  "documentNamespace": "https://spdx.org/spdxdocs/mindweaver-daacdbc17785df3e499f85f69ea2ef3613dc1839a48aaf7b4e4ef6e94d02dda0",
   "creationInfo": {
-    "created": "2026-12-26T13:40:35Z",
+    "created": "2026-12-26T14:11:27Z",
     "creators": [
       "Tool: MindWeaver supply-chain qualification-1.0.0"
     ]
@@ -68,7 +68,7 @@
     {
       "name": "mindweaver",
       "SPDXID": "SPDXRef-3cfda36a271dc21c2476e069",
-      "versionInfo": "0.0.0-qualification.8b3a379",
+      "versionInfo": "0.0.0-qualification.6e8e90a",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -80,7 +80,7 @@
           "checksumValue": "96302045955c7432da7acde5dd71b539dc63fffaf7d26409e72b05287dc9418d"
         }
       ],
-      "sourceInfo": "repository=github.com/mt-hub8/MindWeaver; revision=8b3a37971731f1280cb57b6a48d479e6eab0e89c; moduleTree=git-sha1:d9f47ba2c204c5011042c51bf28a3b8b67cb535c; productionSourceUnionSHA256=19bc86ecbd680fee90b69b929aacfedbe6f1e824a9226981e96d44250201e1b9; attestation=reviewed qualification input; not independently derived from Git in standalone validation; mainPackage=github.com/mt-hub8/MindWeaver/v2/cmd/mindweaver"
+      "sourceInfo": "repository=github.com/mt-hub8/MindWeaver; revision=6e8e90afedd911fad69d0268f61865e7723da327; moduleTree=git-sha1:c4715b89863ab838164c64844193a847f17ffc73; productionSourceUnionSHA256=19bc86ecbd680fee90b69b929aacfedbe6f1e824a9226981e96d44250201e1b9; attestation=reviewed qualification input; not independently derived from Git in standalone validation; mainPackage=github.com/mt-hub8/MindWeaver/v2/cmd/mindweaver"
     },
     {
       "name": "github.com/ncruces/go-sqlite3",
@@ -139,7 +139,7 @@
     {
       "name": "mindweaver-pdf",
       "SPDXID": "SPDXRef-58dd868ce827881b03dd755b",
-      "versionInfo": "0.0.0-qualification.8b3a379",
+      "versionInfo": "0.0.0-qualification.6e8e90a",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
@@ -151,7 +151,7 @@
           "checksumValue": "3c27899e634c1be7374be9a9aee5c5318e97990c2c0fcd3d60cadfe967cccfbc"
         }
       ],
-      "sourceInfo": "repository=github.com/mt-hub8/MindWeaver; revision=8b3a37971731f1280cb57b6a48d479e6eab0e89c; moduleTree=git-sha1:d9f47ba2c204c5011042c51bf28a3b8b67cb535c; productionSourceUnionSHA256=19bc86ecbd680fee90b69b929aacfedbe6f1e824a9226981e96d44250201e1b9; attestation=reviewed qualification input; not independently derived from Git in standalone validation; mainPackage=github.com/mt-hub8/MindWeaver/v2/cmd/mindweaver-pdf"
+      "sourceInfo": "repository=github.com/mt-hub8/MindWeaver; revision=6e8e90afedd911fad69d0268f61865e7723da327; moduleTree=git-sha1:c4715b89863ab838164c64844193a847f17ffc73; productionSourceUnionSHA256=19bc86ecbd680fee90b69b929aacfedbe6f1e824a9226981e96d44250201e1b9; attestation=reviewed qualification input; not independently derived from Git in standalone validation; mainPackage=github.com/mt-hub8/MindWeaver/v2/cmd/mindweaver-pdf"
     },
     {
       "name": "golang.org/x/sys",
@@ -192,14 +192,14 @@
     {
       "name": "MindWeaver",
       "SPDXID": "SPDXRef-Product",
-      "versionInfo": "0.0.0-qualification.8b3a379",
+      "versionInfo": "0.0.0-qualification.6e8e90a",
       "downloadLocation": "NOASSERTION",
       "filesAnalyzed": false,
       "licenseConcluded": "NOASSERTION",
       "licenseDeclared": "NOASSERTION",
       "copyrightText": "NOASSERTION",
       "comment": "Pre-package supply-chain qualification blocked: FIXTURE_REGENERATION_NOT_IMPLEMENTED,PROJECT_LICENSE_MISSING,RELEASE_METADATA_MISSING,SOURCE_REVISION_ATTESTATION_MISSING,VULNERABILITY_EVIDENCE_MISSING",
-      "sourceInfo": "repository=github.com/mt-hub8/MindWeaver; revision=8b3a37971731f1280cb57b6a48d479e6eab0e89c; moduleTree=git-sha1:d9f47ba2c204c5011042c51bf28a3b8b67cb535c; productionSourceUnionSHA256=19bc86ecbd680fee90b69b929aacfedbe6f1e824a9226981e96d44250201e1b9; attestation=reviewed qualification input; not independently derived from Git in standalone validation"
+      "sourceInfo": "repository=github.com/mt-hub8/MindWeaver; revision=6e8e90afedd911fad69d0268f61865e7723da327; moduleTree=git-sha1:c4715b89863ab838164c64844193a847f17ffc73; productionSourceUnionSHA256=19bc86ecbd680fee90b69b929aacfedbe6f1e824a9226981e96d44250201e1b9; attestation=reviewed qualification input; not independently derived from Git in standalone validation"
     },
     {
       "name": "Go runtime",

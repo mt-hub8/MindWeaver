@@ -13,12 +13,12 @@ import (
 	"testing"
 )
 
-const committedRuntimeEvidenceSHA256 = "ba1b4088933599db779b0699a8b5fc6b8fa3edd85d47225e8585227e214e46f5"
+const committedRuntimeEvidenceSHA256 = "b9c5bb1344c489081309145eca968c2653882255b8ace7bcd1cd8dee92bd4b30"
 
 const (
-	committedRuntimeEvidenceCommit = "6c76b3d25a9bb8c30baeab989e03174fe9f90833"
-	committedMindWeaverSHA256      = "8af2fb0eb8e5c35f0e9e4474351eed9962d805ca4b1648871a549c4fd5f01329"
-	committedPDFBlockerSHA256      = "766493d8a50f09ab909dbceea63855995b6c6c70d1dbff46e7779e0a76c1f1cb"
+	committedRuntimeEvidenceCommit = "6e8e90afedd911fad69d0268f61865e7723da327"
+	committedMindWeaverSHA256      = "96302045955c7432da7acde5dd71b539dc63fffaf7d26409e72b05287dc9418d"
+	committedPDFBlockerSHA256      = "6cbf8994a37eb30ea4e82695027e618ad32f436c7a464ba6b41b73753ae440b5"
 )
 
 func TestCommittedRuntimeInterruptionEvidenceContract(t *testing.T) {
@@ -41,9 +41,9 @@ func TestCommittedRuntimeInterruptionEvidenceContract(t *testing.T) {
 		t.Fatalf("decode strict runtime evidence: %v", err)
 	}
 	if report.SchemaVersion != 1 || report.Qualification != "mindweaver.runtime-interruption/v1" ||
-		report.TestedCommit != committedRuntimeEvidenceCommit || report.Binary.Name != "mindweaver.exe" ||
-		report.Binary.Toolchain != "go version go1.27.0 windows/amd64" || report.Binary.GOOS != "windows" ||
-		report.Binary.GOARCH != "amd64" || report.Binary.SHA256 != committedMindWeaverSHA256 ||
+		report.TestedCommit != committedRuntimeEvidenceCommit || report.Binary.Name != "mindweaver" ||
+		report.Binary.Toolchain != "go version go1.27.0 darwin/arm64" || report.Binary.GOOS != "darwin" ||
+		report.Binary.GOARCH != "arm64" || report.Binary.SHA256 != committedMindWeaverSHA256 ||
 		report.Fixture.Role != "qualification-only-pdf-blocker" || report.Fixture.SHA256 != committedPDFBlockerSHA256 {
 		t.Fatal("runtime evidence top-level identity is outside the frozen contract")
 	}

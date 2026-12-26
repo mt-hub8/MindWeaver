@@ -6,18 +6,18 @@
   },
   "source": {
     "repository": "github.com/mt-hub8/MindWeaver",
-    "revision": "8b3a37971731f1280cb57b6a48d479e6eab0e89c",
-    "moduleTree": "git-sha1:d9f47ba2c204c5011042c51bf28a3b8b67cb535c",
+    "revision": "6e8e90afedd911fad69d0268f61865e7723da327",
+    "moduleTree": "git-sha1:c4715b89863ab838164c64844193a847f17ffc73",
     "productionSourceUnionSha256": "19bc86ecbd680fee90b69b929aacfedbe6f1e824a9226981e96d44250201e1b9",
     "attestation": "reviewed qualification input; not independently derived from Git in standalone validation"
   },
   "version": {
-    "value": "0.0.0-qualification.8b3a379",
+    "value": "0.0.0-qualification.6e8e90a",
     "source": "qualification-only reviewed input; real release metadata is unavailable"
   },
   "creation": {
-    "timestamp": "2026-12-26T13:40:35Z",
-    "source": "qualification fixture SOURCE_DATE_EPOCH=1798292435 bound to source revision; not a release publication time"
+    "timestamp": "2026-12-26T14:11:27Z",
+    "source": "qualification fixture SOURCE_DATE_EPOCH=1798294287 bound to source revision; not a release publication time"
   },
   "artifacts": [
     {

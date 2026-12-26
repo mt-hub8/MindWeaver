@@ -87,3 +87,18 @@ A change to compiled code or an embedded asset changes the command source hash, 
 Run `make verify` afterward. It compares two builds from empty caches and checks the committed results. Normal tests never regenerate fixtures. A test-only Go library validates the SBOM against the pinned SPDX 2.3 schema offline. The committed inventory and notices are development fixtures. They do not attest to a release.
 
 GitHub Actions checks the module policy in the repository, verifies a tracked-only export and starts the extracted Mac package. The root workflow enters `v2/`. The nested workflow supports a standalone checkout of the module. Both run only on Apple silicon.
+
+### Checking recovery after a crash
+
+The normal suite interrupts a blocked model call and a queued import, then checks the reopened databases. It also replays eight interrupted HTTP writes. The macOS PDF helper watches a private stdin pipe owned by the workspace. An unexpected workspace exit closes that pipe so a blocked helper can exit too. Standalone PDF invocations keep their usual stdin.
+
+For the full 1,024-write campaign and the ten-run report, use the module directory and a clean commit. Both commands operate on disposable data. The report records the exact commit, executable hashes, state counts and hashed identifiers. Keep the existing report until the new one has been reviewed.
+
+```sh
+export MW_GO="$(command -v go)" TMPDIR=/private/tmp CGO_ENABLED=0
+MW_REL001_HTTP_KILL_CAMPAIGN=RUN_1024_V2 go test -count=1 -timeout=45m \
+  -run '^TestREL001DeterministicHTTPKillReplay$' ./qualification/runtime
+report_dir="$(mktemp -d)"
+MW_RUNTIME_QUALIFICATION_COUNT=10 MW_RUNTIME_QUALIFICATION_REPORT="$report_dir/evidence-v1.json" \
+  go test -count=1 -run '^TestRuntimeInterruptionQualification$' ./qualification/runtime
+```
