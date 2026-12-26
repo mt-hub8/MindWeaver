@@ -19,12 +19,13 @@ var ErrQueryTooShort = errors.New("sqlite: search text must contain at least 3 c
 
 // ChunkHit is one active-revision search result. Lower Rank values are better.
 type ChunkHit struct {
-	ChunkID    string
-	DocumentID string
-	RevisionID string
-	Ordinal    int
-	Content    string
-	Rank       float64
+	ChunkID       string
+	DocumentID    string
+	DocumentTitle string
+	RevisionID    string
+	Ordinal       int
+	Content       string
+	Rank          float64
 }
 
 // Search searches active revisions of active documents. text is one literal
@@ -38,7 +39,7 @@ func (s *Store) Search(ctx context.Context, text string, limit int) ([]ChunkHit,
 		return nil, err
 	}
 	return s.searchRows(ctx, `
-		SELECT c.id, c.document_id, c.revision_id, c.ordinal, c.content,
+		SELECT c.id, c.document_id, d.title, c.revision_id, c.ordinal, c.content,
 			bm25(chunks_fts) AS score
 		FROM chunks_fts
 		JOIN chunks AS c ON c.row_id = chunks_fts.rowid
@@ -63,7 +64,7 @@ func (s *Store) SearchCollection(ctx context.Context, collectionID, text string,
 		return nil, err
 	}
 	return s.searchRows(ctx, `
-		SELECT c.id, c.document_id, c.revision_id, c.ordinal, c.content,
+		SELECT c.id, c.document_id, d.title, c.revision_id, c.ordinal, c.content,
 			bm25(chunks_fts) AS score
 		FROM chunks_fts
 		JOIN chunks AS c ON c.row_id = chunks_fts.rowid
@@ -89,7 +90,7 @@ func (s *Store) searchRows(ctx context.Context, query string, args ...any) ([]Ch
 	for rows.Next() {
 		var hit ChunkHit
 		if err := rows.Scan(
-			&hit.ChunkID, &hit.DocumentID, &hit.RevisionID,
+			&hit.ChunkID, &hit.DocumentID, &hit.DocumentTitle, &hit.RevisionID,
 			&hit.Ordinal, &hit.Content, &hit.Rank,
 		); err != nil {
 			return nil, fmt.Errorf("sqlite: scan search result: %w", err)
@@ -103,6 +104,19 @@ func (s *Store) searchRows(ctx context.Context, query string, args ...any) ([]Ch
 }
 
 func prepareSearch(text string, limit int) (string, error) {
+	query, err := NormalizeSearchQuery(text)
+	if err != nil {
+		return "", err
+	}
+	if limit < 1 || limit > maxSearchResults {
+		return "", fmt.Errorf("sqlite: search limit must be between 1 and %d", maxSearchResults)
+	}
+	return query, nil
+}
+
+// NormalizeSearchQuery is the shared literal-phrase contract for Search and
+// assistant plans. It trims padding only; it does not tokenize or rewrite text.
+func NormalizeSearchQuery(text string) (string, error) {
 	query := strings.TrimSpace(text)
 	if query == "" {
 		return "", errors.New("sqlite: search text is required")
@@ -115,9 +129,6 @@ func prepareSearch(text string, limit int) (string, error) {
 	}
 	if utf8.RuneCountInString(query) < 3 {
 		return "", ErrQueryTooShort
-	}
-	if limit < 1 || limit > maxSearchResults {
-		return "", fmt.Errorf("sqlite: search limit must be between 1 and %d", maxSearchResults)
 	}
 	return query, nil
 }

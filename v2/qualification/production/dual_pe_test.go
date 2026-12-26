@@ -19,7 +19,7 @@ import (
 )
 
 const modulePath = "github.com/mt-hub8/MindWeaver/v2"
-const expectedSourceUnionSHA256 = "34ccd6e3ab8b15575eef652c16052552b7c14bd067e1ec7c7a62467f655084ff"
+const expectedSourceUnionSHA256 = "2657db940f504ef1de550a6745c609e9fd098723822fe07ec80e7e7b64174b54"
 
 type artifactContract struct {
 	name              string
@@ -41,12 +41,15 @@ var shippedArtifacts = []artifactContract{
 		firstParty: []string{
 			modulePath + "/cmd/mindweaver",
 			modulePath + "/internal/app",
+			modulePath + "/internal/assistant",
 			modulePath + "/internal/backup",
 			modulePath + "/internal/blob",
+			modulePath + "/internal/contexts",
 			modulePath + "/internal/ingest",
 			modulePath + "/internal/lifecycle",
 			modulePath + "/internal/localhttp",
 			modulePath + "/internal/ollama",
+			modulePath + "/internal/openaicompat",
 			modulePath + "/internal/pdfextract/client",
 			modulePath + "/internal/pdfextract/protocol",
 			modulePath + "/internal/rag",
@@ -86,8 +89,8 @@ var shippedArtifacts = []artifactContract{
 			"github.com/ncruces/julianday@v1.0.0",
 			"golang.org/x/sys@v0.47.0",
 		},
-		sourceSHA256:   "3f3cf6de017bae3aa0af4a939baade6f626a503302a3060b575f6066151ac01a",
-		artifactSHA256: "f2c63996741bf6306b8c48a251464961b78e99f7b42bdf07402253de1e511de2",
+		sourceSHA256:   "066a0b62bdaa6ffd38f0413ed47a0af194016dea449a8f1226f4776abf45c82e",
+		artifactSHA256: "0b2fdf058deb55434ea9042bd58854de01b3c4ee7407127bdd5a667e4493bb4e",
 	},
 	{
 		name:   "mindweaver-pdf.exe",

@@ -30,7 +30,7 @@ const (
 	qualificationSourceDateEpoch      = int64(1787978021)
 	qualificationRevision             = "3c7e92a1848ee7e37e579467428d99f7a7f93e6a"
 	qualificationModuleTree           = "git-sha1:e267e3f0c7028b1033a4fa563fee5cc1e20a2aec"
-	qualificationSourceUnion          = "34ccd6e3ab8b15575eef652c16052552b7c14bd067e1ec7c7a62467f655084ff"
+	qualificationSourceUnion          = "2657db940f504ef1de550a6745c609e9fd098723822fe07ec80e7e7b64174b54"
 	qualificationVersion              = "0.0.0-qualification.3c7e92a"
 	qualificationGeneratorName        = "MindWeaver supply-chain qualification"
 	qualificationGeneratorVersion     = "1.0.0"
@@ -1141,6 +1141,29 @@ func validateDocumentExactSet(gotNames, wantNames []string) error {
 		return errors.New("release document exact set mismatch")
 	}
 	return nil
+}
+
+// This portable check verifies deterministic candidate documents only. The
+// Windows build, official schema validator, and release authority gates remain
+// mandatory in TestPrepackageSupplyChainInputClosure.
+func TestCommittedSupplyChainDocumentsMatchReviewedInventory(t *testing.T) {
+	root := moduleRoot(t)
+	contents, err := os.ReadFile(filepath.Join(root, "qualification", "supplychain", "testdata", "release-documents", "inventory.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var inventory releaseInventory
+	if err := strictJSON(contents, &inventory); err != nil {
+		t.Fatal(err)
+	}
+	documents, err := renderSupplyChainDocuments(inventory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateGeneratedDocuments(inventory, documents); err != nil {
+		t.Fatal(err)
+	}
+	assertCommittedDocuments(t, root, documents)
 }
 
 func TestDerivedSupplyChainDocumentMutationsFailClosed(t *testing.T) {

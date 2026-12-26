@@ -794,12 +794,12 @@ func rel001RequireLiveConsistency(t *testing.T, application *App, wantReferences
 
 func rel001UploadTableCounts(candidateCount int) map[string]int {
 	return map[string]int{
-		"schema_migrations": 7,
+		"schema_migrations": 9,
 		"documents":         1, "document_revisions": 1, "document_ingestions": 1,
 		"jobs": 1, "chunks": 1, "chunks_fts": 1,
 		"collections": 0, "collection_documents": 0,
 		"ollama_config_versions": 0, "conversations": 0, "conversation_messages": 0,
-		"ask_requests": 0, "answer_sources": 0, "answer_citations": 0,
+		"ask_requests": 0, "answer_sources": 0, "answer_citations": 0, "answer_retrievals": 0,
 		"document_lifecycle": 0, "blob_gc_candidates": candidateCount,
 		"document_purges": 0, "document_purge_blobs": 0,
 	}

@@ -25,12 +25,15 @@
       },
       "packages": [
         "internal/app",
+        "internal/assistant",
         "internal/backup",
         "internal/blob",
+        "internal/contexts",
         "internal/ingest",
         "internal/lifecycle",
         "internal/localhttp",
         "internal/ollama",
+        "internal/openaicompat",
         "internal/pdfextract/client",
         "internal/pdfextract/protocol",
         "internal/rag",
@@ -45,10 +48,11 @@
         "platform/version"
       ],
       "public": true,
-      "sourceManifestSHA256": "3f3cf6de017bae3aa0af4a939baade6f626a503302a3060b575f6066151ac01a",
+      "sourceManifestSHA256": "066a0b62bdaa6ffd38f0413ed47a0af194016dea449a8f1226f4776abf45c82e",
       "verbs": [
         "config",
         "help",
+        "mcp",
         "recovery",
         "serve",
         "version"
@@ -116,17 +120,22 @@
     "004_rag_answers.sql",
     "005_document_lifecycle.sql",
     "006_pdf_ingestion.sql",
-    "007_drop_unused_settings.sql"
+    "007_drop_unused_settings.sql",
+    "008_answer_retrievals.sql",
+    "009_collection_lifecycle.sql"
   ],
   "module": "github.com/mt-hub8/MindWeaver/v2",
   "packages": [
     "internal/app",
+    "internal/assistant",
     "internal/backup",
     "internal/blob",
+    "internal/contexts",
     "internal/ingest",
     "internal/lifecycle",
     "internal/localhttp",
     "internal/ollama",
+    "internal/openaicompat",
     "internal/pdfextract/client",
     "internal/pdfextract/parser",
     "internal/pdfextract/protocol",
@@ -224,6 +233,119 @@
     },
     {
       "csrf": "required",
+      "idempotencyKey": "none",
+      "method": "POST",
+      "operationId": "previewAnswerPlan",
+      "path": "/api/v1/assistant/answer-plans",
+      "problemStatuses": [
+        400,
+        404,
+        409,
+        413,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "required",
+      "idempotencyKey": "required",
+      "method": "POST",
+      "operationId": "answerFromPlan",
+      "path": "/api/v1/assistant/answers",
+      "problemStatuses": [
+        400,
+        404,
+        409,
+        413,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200,
+        202
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "none",
+      "idempotencyKey": "none",
+      "method": "GET",
+      "operationId": "getAssistantConfiguration",
+      "path": "/api/v1/assistant/config",
+      "problemStatuses": [
+        400,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "required",
+      "idempotencyKey": "none",
+      "method": "POST",
+      "operationId": "executeAssistant",
+      "path": "/api/v1/assistant/execute",
+      "problemStatuses": [
+        400,
+        404,
+        409,
+        413,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "required",
+      "idempotencyKey": "none",
+      "method": "POST",
+      "operationId": "previewAssistant",
+      "path": "/api/v1/assistant/preview",
+      "problemStatuses": [
+        400,
+        404,
+        409,
+        413,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "required",
       "idempotencyKey": "required",
       "method": "POST",
       "operationId": "createBackup",
@@ -285,6 +407,27 @@
       ]
     },
     {
+      "csrf": "required",
+      "idempotencyKey": "none",
+      "method": "DELETE",
+      "operationId": "deleteCollection",
+      "path": "/api/v1/collections",
+      "problemStatuses": [
+        400,
+        409,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
       "csrf": "none",
       "idempotencyKey": "none",
       "method": "GET",
@@ -320,6 +463,28 @@
       "successStatuses": [
         200,
         201
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "required",
+      "idempotencyKey": "none",
+      "method": "PUT",
+      "operationId": "renameCollection",
+      "path": "/api/v1/collections",
+      "problemStatuses": [
+        400,
+        404,
+        409,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
       ],
       "transportStatuses": [
         401,
@@ -378,6 +543,191 @@
       "problemStatuses": [
         400,
         404,
+        409,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "required",
+      "idempotencyKey": "none",
+      "method": "DELETE",
+      "operationId": "forgetContext",
+      "path": "/api/v1/contexts",
+      "problemStatuses": [
+        400,
+        409,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "required",
+      "idempotencyKey": "none",
+      "method": "PUT",
+      "operationId": "saveContext",
+      "path": "/api/v1/contexts",
+      "problemStatuses": [
+        400,
+        409,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "required",
+      "idempotencyKey": "none",
+      "method": "POST",
+      "operationId": "contextChat",
+      "path": "/api/v1/contexts/chat",
+      "problemStatuses": [
+        400,
+        409,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "required",
+      "idempotencyKey": "none",
+      "method": "POST",
+      "operationId": "contextHistory",
+      "path": "/api/v1/contexts/history",
+      "problemStatuses": [
+        400,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "required",
+      "idempotencyKey": "none",
+      "method": "POST",
+      "operationId": "listContexts",
+      "path": "/api/v1/contexts/list",
+      "problemStatuses": [
+        400,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "required",
+      "idempotencyKey": "none",
+      "method": "POST",
+      "operationId": "recallContext",
+      "path": "/api/v1/contexts/recall",
+      "problemStatuses": [
+        400,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "required",
+      "idempotencyKey": "none",
+      "method": "DELETE",
+      "operationId": "clearContextSession",
+      "path": "/api/v1/contexts/sessions",
+      "problemStatuses": [
+        400,
+        409,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "required",
+      "idempotencyKey": "none",
+      "method": "POST",
+      "operationId": "listContextSessions",
+      "path": "/api/v1/contexts/sessions",
+      "problemStatuses": [
+        400,
+        500,
+        503
+      ],
+      "session": "required",
+      "successStatuses": [
+        200
+      ],
+      "transportStatuses": [
+        401,
+        403
+      ]
+    },
+    {
+      "csrf": "required",
+      "idempotencyKey": "none",
+      "method": "POST",
+      "operationId": "appendContextTurn",
+      "path": "/api/v1/contexts/turns",
+      "problemStatuses": [
+        400,
         409,
         500,
         503
@@ -883,6 +1233,7 @@
   "schemaVersion": "mindweaver.core-surface.v1",
   "tables": [
     "answer_citations",
+    "answer_retrievals",
     "answer_sources",
     "ask_requests",
     "blob_gc_candidates",

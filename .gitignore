@@ -1,4 +1,6 @@
 # Current repository-local scratch and accidental legacy build output.
 /.codex-tmp/
+# Local MCP registration contains absolute paths for this workstation.
+/.codex/config.toml
 /.idea/
 /target/

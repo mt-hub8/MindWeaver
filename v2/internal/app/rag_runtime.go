@@ -98,6 +98,24 @@ func (runtime *ragRuntime) reconcileLoop(ctx context.Context) {
 }
 
 func (runtime *ragRuntime) Ask(ctx context.Context, request rag.AskRequest) (store.Answer, error) {
+	return runtime.withAsk(ctx, func(ctx context.Context) (store.Answer, error) { return runtime.service.Ask(ctx, request) })
+}
+
+type plannedRAGService interface {
+	AskFromPlan(context.Context, rag.PlannedAskRequest, rag.AnswerPlanResolver) (store.Answer, error)
+}
+
+func (runtime *ragRuntime) AskFromPlan(ctx context.Context, request rag.PlannedAskRequest, resolver rag.AnswerPlanResolver) (store.Answer, error) {
+	return runtime.withAsk(ctx, func(ctx context.Context) (store.Answer, error) {
+		service, ok := runtime.service.(plannedRAGService)
+		if !ok {
+			return store.Answer{}, errors.New("app: planned Ask is unavailable")
+		}
+		return service.AskFromPlan(ctx, request, resolver)
+	})
+}
+
+func (runtime *ragRuntime) withAsk(ctx context.Context, run func(context.Context) (store.Answer, error)) (store.Answer, error) {
 	runtime.mu.Lock()
 	if !runtime.accepting {
 		runtime.mu.Unlock()
@@ -117,7 +135,7 @@ func (runtime *ragRuntime) Ask(ctx context.Context, request rag.AskRequest) (sto
 		stop()
 		cancel()
 	}()
-	return runtime.service.Ask(askContext, request)
+	return run(askContext)
 }
 
 func (runtime *ragRuntime) Quiesce() {

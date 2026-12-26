@@ -50,40 +50,56 @@ type operationShape struct {
 // expressible by method/path alone. Names are component schema names; an empty
 // success schema means the implementation returns no body (204 or HEAD).
 var implementationShapes = map[string]operationShape{
-	"addCollectionMember":      {RequestSchema: "CollectionMemberMutationRequest", SuccessSchema: map[int]string{200: "CollectionMutationResponse"}},
-	"ask":                      {RequestSchema: "AskRequest", SuccessSchema: map[int]string{200: "AnswerEnvelope", 202: "AnswerEnvelope"}},
-	"cancelBackup":             {RequestSchema: "BackupCancelRequest", SuccessSchema: map[int]string{202: "BackupOperationStatus"}},
-	"cancelJob":                {RequestSchema: "JobCancelRequest", SuccessSchema: map[int]string{204: ""}},
-	"configureOllama":          {RequestSchema: "OllamaConfigureRequest", SuccessSchema: map[int]string{200: "OllamaConfigResult"}},
-	"createCollection":         {RequestSchema: "CollectionCreateRequest", SuccessSchema: map[int]string{200: "CollectionCreateResponse", 201: "CollectionCreateResponse"}},
-	"createBackup":             {RequestSchema: "BackupCreateRequest", SuccessSchema: map[int]string{202: "BackupOperationStatus"}},
-	"createConversation":       {RequestSchema: "ConversationCreateRequest", SuccessSchema: map[int]string{200: "ConversationCreateResponse", 201: "ConversationCreateResponse"}},
-	"deleteConversation":       {RequestSchema: "ConversationDeleteRequest", SuccessSchema: map[int]string{200: "ConversationDeleteResponse"}},
-	"exchangeBootstrap":        {ExtraHeaders: []string{"X-MindWeaver-Bootstrap"}, SuccessSchema: map[int]string{200: "CSRFTokenResponse"}},
-	"getAnswer":                {Query: []string{"id"}, RequiredQuery: []string{"id"}, SuccessSchema: map[int]string{200: "AnswerEnvelope", 202: "AnswerEnvelope"}},
-	"getBackupStatus":          {Query: []string{"operationId"}, RequiredQuery: []string{"operationId"}, SuccessSchema: map[int]string{200: "BackupOperationStatus"}},
-	"getDiagnostics":           {SuccessSchema: map[int]string{200: "Diagnostics"}},
-	"getHealth":                {SuccessSchema: map[int]string{200: "Health"}},
-	"getJob":                   {Query: []string{"id"}, RequiredQuery: []string{"id"}, SuccessSchema: map[int]string{200: "JobEnvelope"}},
-	"getOllamaConfiguration":   {SuccessSchema: map[int]string{200: "OllamaConfigResponse"}},
-	"getPurgeStatus":           {Query: []string{"id"}, RequiredQuery: []string{"id"}, SuccessSchema: map[int]string{200: "PurgeStatus"}},
-	"getRuntime":               {SuccessSchema: map[int]string{200: "Runtime"}},
-	"headHealth":               {SuccessSchema: map[int]string{200: ""}},
-	"listCollectionMembers":    {Query: []string{"collection_id", "cursor", "limit"}, RequiredQuery: []string{"collection_id"}, SuccessSchema: map[int]string{200: "CollectionMembersPage"}},
-	"listCollections":          {Query: []string{"cursor", "limit"}, SuccessSchema: map[int]string{200: "CollectionsPage"}},
-	"listConversationMessages": {Query: []string{"conversation_id", "cursor", "limit"}, RequiredQuery: []string{"conversation_id"}, SuccessSchema: map[int]string{200: "MessagesPage"}},
-	"listConversations":        {Query: []string{"cursor", "limit"}, SuccessSchema: map[int]string{200: "ConversationsPage"}},
-	"listDocuments":            {Query: []string{"cursor", "limit"}, SuccessSchema: map[int]string{200: "DocumentsPage"}},
-	"listPurges":               {Query: []string{"cursor", "limit"}, SuccessSchema: map[int]string{200: "PurgesPage"}},
-	"probeOllama":              {RequestSchema: "OllamaProbeRequest", SuccessSchema: map[int]string{200: "OllamaProbeResponse"}},
-	"purgeDocument":            {RequestSchema: "DocumentMutationRequest", SuccessSchema: map[int]string{200: "PurgeResult", 202: "PurgeResult"}},
-	"refreshCSRF":              {SuccessSchema: map[int]string{200: "CSRFTokenResponse"}},
-	"removeCollectionMember":   {RequestSchema: "CollectionMemberMutationRequest", SuccessSchema: map[int]string{200: "CollectionMutationResponse"}},
-	"restoreDocument":          {RequestSchema: "DocumentMutationRequest", SuccessSchema: map[int]string{200: "LifecycleEnvelope"}},
-	"retryDocumentIngestion":   {RequestSchema: "DocumentMutationRequest", SuccessSchema: map[int]string{200: "DocumentRetryResponse"}},
-	"search":                   {Query: []string{"collection_id", "limit", "offset", "q"}, RequiredQuery: []string{"q"}, SuccessSchema: map[int]string{200: "SearchPage"}},
-	"trashDocument":            {RequestSchema: "DocumentMutationRequest", SuccessSchema: map[int]string{200: "LifecycleEnvelope"}},
-	"uploadDocument":           {RequestBinary: true, ExtraHeaders: []string{"X-MindWeaver-Filename-B64", "X-MindWeaver-Title-B64"}, SuccessSchema: map[int]string{200: "UploadResponse", 202: "UploadResponse"}},
+	"listContexts":              {RequestSchema: "ContextListRequest", SuccessSchema: map[int]string{200: "ContextList"}},
+	"saveContext":               {RequestSchema: "ContextSaveRequest", SuccessSchema: map[int]string{200: "ContextEntry"}},
+	"forgetContext":             {RequestSchema: "ContextDeleteRequest", SuccessSchema: map[int]string{200: "ContextDeleted"}},
+	"recallContext":             {RequestSchema: "ContextRecallRequest", SuccessSchema: map[int]string{200: "ContextBundle"}},
+	"listContextSessions":       {RequestSchema: "ContextPageRequest", SuccessSchema: map[int]string{200: "ContextSessions"}},
+	"clearContextSession":       {RequestSchema: "ContextClearRequest", SuccessSchema: map[int]string{200: "ContextDeleted"}},
+	"contextHistory":            {RequestSchema: "ContextHistoryRequest", SuccessSchema: map[int]string{200: "ContextHistory"}},
+	"appendContextTurn":         {RequestSchema: "ContextAppendRequest", SuccessSchema: map[int]string{200: "ContextTurn"}},
+	"contextChat":               {RequestSchema: "ContextChatRequest", SuccessSchema: map[int]string{200: "ContextChatResult"}},
+	"addCollectionMember":       {RequestSchema: "CollectionMemberMutationRequest", SuccessSchema: map[int]string{200: "CollectionMutationResponse"}},
+	"answerFromPlan":            {RequestSchema: "AnswerFromPlanRequest", SuccessSchema: map[int]string{200: "AnswerEnvelope", 202: "AnswerEnvelope"}},
+	"ask":                       {RequestSchema: "AskRequest", SuccessSchema: map[int]string{200: "AnswerEnvelope", 202: "AnswerEnvelope"}},
+	"cancelBackup":              {RequestSchema: "BackupCancelRequest", SuccessSchema: map[int]string{202: "BackupOperationStatus"}},
+	"cancelJob":                 {RequestSchema: "JobCancelRequest", SuccessSchema: map[int]string{204: ""}},
+	"configureOllama":           {RequestSchema: "OllamaConfigureRequest", SuccessSchema: map[int]string{200: "OllamaConfigResult"}},
+	"createCollection":          {RequestSchema: "CollectionCreateRequest", SuccessSchema: map[int]string{200: "CollectionCreateResponse", 201: "CollectionCreateResponse"}},
+	"createBackup":              {RequestSchema: "BackupCreateRequest", SuccessSchema: map[int]string{202: "BackupOperationStatus"}},
+	"createConversation":        {RequestSchema: "ConversationCreateRequest", SuccessSchema: map[int]string{200: "ConversationCreateResponse", 201: "ConversationCreateResponse"}},
+	"deleteCollection":          {RequestSchema: "CollectionDeleteRequest", SuccessSchema: map[int]string{200: "CollectionDeleteResponse"}},
+	"deleteConversation":        {RequestSchema: "ConversationDeleteRequest", SuccessSchema: map[int]string{200: "ConversationDeleteResponse"}},
+	"exchangeBootstrap":         {ExtraHeaders: []string{"X-MindWeaver-Bootstrap"}, SuccessSchema: map[int]string{200: "CSRFTokenResponse"}},
+	"executeAssistant":          {RequestSchema: "AssistantExecuteRequest", SuccessSchema: map[int]string{200: "AssistantExecuteResponse"}},
+	"getAnswer":                 {Query: []string{"id"}, RequiredQuery: []string{"id"}, SuccessSchema: map[int]string{200: "AnswerEnvelope", 202: "AnswerEnvelope"}},
+	"getAssistantConfiguration": {SuccessSchema: map[int]string{200: "AssistantConfigResponse"}},
+	"getBackupStatus":           {Query: []string{"operationId"}, RequiredQuery: []string{"operationId"}, SuccessSchema: map[int]string{200: "BackupOperationStatus"}},
+	"getDiagnostics":            {SuccessSchema: map[int]string{200: "Diagnostics"}},
+	"getHealth":                 {SuccessSchema: map[int]string{200: "Health"}},
+	"getJob":                    {Query: []string{"id"}, RequiredQuery: []string{"id"}, SuccessSchema: map[int]string{200: "JobEnvelope"}},
+	"getOllamaConfiguration":    {SuccessSchema: map[int]string{200: "OllamaConfigResponse"}},
+	"getPurgeStatus":            {Query: []string{"id"}, RequiredQuery: []string{"id"}, SuccessSchema: map[int]string{200: "PurgeStatus"}},
+	"getRuntime":                {SuccessSchema: map[int]string{200: "Runtime"}},
+	"headHealth":                {SuccessSchema: map[int]string{200: ""}},
+	"listCollectionMembers":     {Query: []string{"collection_id", "cursor", "limit"}, RequiredQuery: []string{"collection_id"}, SuccessSchema: map[int]string{200: "CollectionMembersPage"}},
+	"listCollections":           {Query: []string{"cursor", "limit"}, SuccessSchema: map[int]string{200: "CollectionsPage"}},
+	"listConversationMessages":  {Query: []string{"conversation_id", "cursor", "limit"}, RequiredQuery: []string{"conversation_id"}, SuccessSchema: map[int]string{200: "MessagesPage"}},
+	"listConversations":         {Query: []string{"cursor", "limit"}, SuccessSchema: map[int]string{200: "ConversationsPage"}},
+	"listDocuments":             {Query: []string{"cursor", "limit"}, SuccessSchema: map[int]string{200: "DocumentsPage"}},
+	"listPurges":                {Query: []string{"cursor", "limit"}, SuccessSchema: map[int]string{200: "PurgesPage"}},
+	"probeOllama":               {RequestSchema: "OllamaProbeRequest", SuccessSchema: map[int]string{200: "OllamaProbeResponse"}},
+	"previewAnswerPlan":         {RequestSchema: "AnswerPlanPreviewRequest", SuccessSchema: map[int]string{200: "AnswerPlanPreviewResponse"}},
+	"previewAssistant":          {RequestSchema: "AssistantPreviewRequest", SuccessSchema: map[int]string{200: "AssistantPreviewResponse"}},
+	"purgeDocument":             {RequestSchema: "DocumentMutationRequest", SuccessSchema: map[int]string{200: "PurgeResult", 202: "PurgeResult"}},
+	"refreshCSRF":               {SuccessSchema: map[int]string{200: "CSRFTokenResponse"}},
+	"removeCollectionMember":    {RequestSchema: "CollectionMemberMutationRequest", SuccessSchema: map[int]string{200: "CollectionMutationResponse"}},
+	"renameCollection":          {RequestSchema: "CollectionRenameRequest", SuccessSchema: map[int]string{200: "CollectionMutationResponse"}},
+	"restoreDocument":           {RequestSchema: "DocumentMutationRequest", SuccessSchema: map[int]string{200: "LifecycleEnvelope"}},
+	"retryDocumentIngestion":    {RequestSchema: "DocumentMutationRequest", SuccessSchema: map[int]string{200: "DocumentRetryResponse"}},
+	"search":                    {Query: []string{"collection_id", "limit", "offset", "q"}, RequiredQuery: []string{"q"}, SuccessSchema: map[int]string{200: "SearchPage"}},
+	"trashDocument":             {RequestSchema: "DocumentMutationRequest", SuccessSchema: map[int]string{200: "LifecycleEnvelope"}},
+	"uploadDocument":            {RequestBinary: true, ExtraHeaders: []string{"X-MindWeaver-Filename-B64", "X-MindWeaver-Title-B64"}, SuccessSchema: map[int]string{200: "UploadResponse", 202: "UploadResponse"}},
 }
 
 //go:embed openapi.json
@@ -377,6 +393,12 @@ func validateOpenAPI(document openAPIDocumentWire, surface Surface) (map[string]
 	if err := validateRAGResponseSchemas(document.Components); err != nil {
 		return nil, err
 	}
+	if err := validateAssistantSchemas(document.Components); err != nil {
+		return nil, err
+	}
+	if err := validateWorkbenchDisplayFields(document.Components); err != nil {
+		return nil, err
+	}
 
 	expected := make(map[string]SurfaceRoute, len(surface.Routes))
 	for _, route := range surface.Routes {
@@ -485,7 +507,7 @@ func validateOperation(operation operationWire, want SurfaceRoute, components co
 		_, hasRetryAfter := response.Headers["Retry-After"]
 		allowedRetryAfter := status == http.StatusAccepted &&
 			((want.Method == http.MethodGet && want.Path == "/api/v1/answers") ||
-				(want.Method == http.MethodPost && want.Path == "/api/v1/ask"))
+				(want.Method == http.MethodPost && (want.Path == "/api/v1/ask" || want.Path == "/api/v1/assistant/answers")))
 		if hasRetryAfter != allowedRetryAfter {
 			return errors.New("Retry-After header contract drift")
 		}
@@ -739,6 +761,7 @@ func validateRAGResponseSchemas(components componentsWire) error {
 	identifier := schemaWire{Ref: "#/components/schemas/Identifier"}
 	nullableIdentifier := schemaWire{OneOf: []schemaWire{identifier, nullValue}}
 	nullableDateTime := schemaWire{OneOf: []schemaWire{dateTime, nullValue}}
+	nullableRetrieval := schemaWire{OneOf: []schemaWire{{Ref: "#/components/schemas/AnswerRetrieval"}, nullValue}}
 	citationRef := schemaWire{Ref: "#/components/schemas/Citation"}
 	sourceRef := schemaWire{Ref: "#/components/schemas/AnswerSource"}
 	citations := schemaWire{Type: "array", Items: &citationRef, MaxItems: intPointer(100)}
@@ -748,8 +771,8 @@ func validateRAGResponseSchemas(components componentsWire) error {
 		"conversationId": identifier, "conversationRevision": {Type: "integer", Minimum: &one},
 		"createdAt": dateTime, "errorCode": {Type: "string"}, "id": identifier,
 		"limitationCode": {Type: "string"}, "providerConfigVersion": {Type: "integer", Minimum: &one},
-		"question":       {Type: "string", Description: "Exact unpadded Ask input persisted for display. CORE searches the complete value unchanged as one literal continuous source phrase; it does not perform natural-question understanding, token OR, rewriting, or semantic expansion.", MinLength: intPointer(1)},
-		"reconcileAfter": dateTime, "scopeCollectionId": nullableIdentifier,
+		"question":       {Type: "string", Description: "Original question persisted for display and answer generation. Legacy keyword Ask searches the complete value unchanged as one literal continuous source phrase. Planned natural-question answers search retrieval.searchQuery in the confirmed collection instead; question remains the normalized original question. Neither path performs semantic retrieval.", MinLength: intPointer(1)},
+		"reconcileAfter": dateTime, "retrieval": nullableRetrieval, "scopeCollectionId": nullableIdentifier,
 		"sources": sources, "status": {Type: "string", Enum: []string{"completed", "failed", "pending", "refused"}},
 	}
 
@@ -761,7 +784,7 @@ func validateRAGResponseSchemas(components componentsWire) error {
 	}
 	if answer.Type != "object" || !reflect.DeepEqual(answer.Properties, wantAnswerProperties) ||
 		!reflect.DeepEqual(answer.OneOf, wantAnswerStates) ||
-		!equalStrings(answer.Required, []string{"citations", "completedAt", "content", "conversationId", "conversationRevision", "createdAt", "errorCode", "id", "limitationCode", "providerConfigVersion", "question", "reconcileAfter", "scopeCollectionId", "sources", "status"}) ||
+		!equalStrings(answer.Required, []string{"citations", "completedAt", "content", "conversationId", "conversationRevision", "createdAt", "errorCode", "id", "limitationCode", "providerConfigVersion", "question", "reconcileAfter", "retrieval", "scopeCollectionId", "sources", "status"}) ||
 		answer.AdditionalProperties == nil || !*answer.AdditionalProperties {
 		return errors.New("Answer state or recovery schema drift")
 	}
@@ -770,12 +793,12 @@ func validateRAGResponseSchemas(components componentsWire) error {
 		"citations": citations, "completedAt": nullableDateTime, "content": {Type: "string"},
 		"conversationId": identifier, "createdAt": dateTime, "errorCode": {Type: "string"},
 		"id": identifier, "limitationCode": {Type: "string"}, "ordinal": {Type: "integer", Minimum: &one},
-		"providerConfigVersion": {Type: "integer", Minimum: &zero}, "reconcileAfter": nullableDateTime,
+		"providerConfigVersion": {Type: "integer", Minimum: &zero}, "reconcileAfter": nullableDateTime, "retrieval": nullableRetrieval,
 		"role": {Type: "string", Enum: []string{"assistant", "user"}}, "scopeCollectionId": nullableIdentifier,
 		"sources": sources, "status": {Type: "string", Enum: []string{"completed", "failed", "pending", "refused"}},
 	}
 	wantMessageStates := []schemaWire{
-		object(map[string]schemaWire{"citations": emptyList, "completedAt": dateTime, "content": nonEmpty, "errorCode": empty, "limitationCode": empty, "providerConfigVersion": version(&zero, &zero), "reconcileAfter": nullValue, "role": role("user"), "sources": emptyList, "status": status("completed")}),
+		object(map[string]schemaWire{"citations": emptyList, "completedAt": dateTime, "content": nonEmpty, "errorCode": empty, "limitationCode": empty, "providerConfigVersion": version(&zero, &zero), "reconcileAfter": nullValue, "retrieval": nullValue, "role": role("user"), "sources": emptyList, "status": status("completed")}),
 		object(map[string]schemaWire{"citations": emptyList, "completedAt": nullValue, "content": empty, "errorCode": empty, "limitationCode": empty, "providerConfigVersion": version(&one, nil), "reconcileAfter": dateTime, "role": role("assistant"), "status": status("pending")}),
 		object(map[string]schemaWire{"citations": nonEmptyList, "completedAt": dateTime, "content": nonEmpty, "errorCode": empty, "limitationCode": empty, "providerConfigVersion": version(&one, nil), "reconcileAfter": dateTime, "role": role("assistant"), "sources": nonEmptyList, "status": status("completed")}),
 		object(map[string]schemaWire{"citations": emptyList, "completedAt": dateTime, "content": nonEmpty, "errorCode": empty, "limitationCode": code, "providerConfigVersion": version(&one, nil), "reconcileAfter": dateTime, "role": role("assistant"), "status": status("refused")}),
@@ -783,9 +806,148 @@ func validateRAGResponseSchemas(components componentsWire) error {
 	}
 	if message.Type != "object" || !reflect.DeepEqual(message.Properties, wantMessageProperties) ||
 		!reflect.DeepEqual(message.OneOf, wantMessageStates) ||
-		!equalStrings(message.Required, []string{"citations", "completedAt", "content", "conversationId", "createdAt", "errorCode", "id", "limitationCode", "ordinal", "providerConfigVersion", "reconcileAfter", "role", "scopeCollectionId", "sources", "status"}) ||
+		!equalStrings(message.Required, []string{"citations", "completedAt", "content", "conversationId", "createdAt", "errorCode", "id", "limitationCode", "ordinal", "providerConfigVersion", "reconcileAfter", "retrieval", "role", "scopeCollectionId", "sources", "status"}) ||
 		message.AdditionalProperties == nil || !*message.AdditionalProperties {
 		return errors.New("Message state or recovery schema drift")
+	}
+	return nil
+}
+
+// validateAssistantSchemas freezes the bounded, collection-scoped plan wire
+// contract. These are fixed read-only operations, not a general tool or
+// autonomous workflow protocol. Descriptions remain editorial; field names,
+// conditional states and bounds must agree with the implementation.
+func validateAssistantSchemas(components componentsWire) error {
+	identifier := schemaWire{Ref: "#/components/schemas/Identifier"}
+	planID := schemaWire{Ref: "#/components/schemas/AssistantPlanIdentifier"}
+	zero, one, eight := int64(0), int64(1), int64(8)
+	empty := schemaWire{Type: "string", Enum: []string{""}}
+	query := schemaWire{Type: "string", MaxLength: intPointer(1024)}
+	message := schemaWire{Type: "string", MaxLength: intPointer(1024)}
+	searchQuery := schemaWire{Type: "string", MinLength: intPointer(3), MaxLength: intPointer(1024)}
+	nonEmptyMessage := schemaWire{Type: "string", MinLength: intPointer(1), MaxLength: intPointer(1024)}
+	hit := schemaWire{Ref: "#/components/schemas/SearchHit"}
+	provider := schemaWire{Type: "string", Enum: []string{"ollama", "openai-compatible"}}
+	promptVersion := schemaWire{Type: "string", MinLength: intPointer(1), MaxLength: intPointer(128)}
+	promptSHA := schemaWire{Type: "string", MinLength: intPointer(64), MaxLength: intPointer(64), Pattern: "^[a-f0-9]{64}$"}
+	expected := map[string]schemaWire{
+		"AnswerFromPlanRequest": {Type: "object", Properties: map[string]schemaWire{
+			"conversationId": identifier, "expectedRevision": {Type: "integer", Minimum: &zero},
+			"planId": planID, "question": {Type: "string", MinLength: intPointer(3)},
+		}, Required: []string{"conversationId", "expectedRevision", "planId", "question"}},
+		"AnswerPlanPreviewRequest": {Type: "object", Properties: map[string]schemaWire{
+			"question": {Type: "string", MinLength: intPointer(3)}, "scopeCollectionId": identifier,
+		}, Required: []string{"question", "scopeCollectionId"}},
+		"AnswerPlanPreviewResponse": {Type: "object", Properties: map[string]schemaWire{
+			"action":                {Type: "string", Enum: []string{"search_collection", "clarify", "unsupported"}},
+			"expiresAt":             {Type: "string", Format: "date-time"},
+			"message":               message,
+			"model":                 {Type: "string", MinLength: intPointer(1), MaxLength: intPointer(255)},
+			"planId":                planID,
+			"promptVersion":         promptVersion,
+			"promptSha256":          promptSHA,
+			"provider":              provider,
+			"providerConfigVersion": {Type: "integer", Minimum: &one},
+			"scopeCollectionId":     identifier,
+			"searchQuery":           query,
+		}, Required: []string{"action", "expiresAt", "message", "model", "planId", "promptSha256", "promptVersion", "provider", "providerConfigVersion", "scopeCollectionId", "searchQuery"}, OneOf: []schemaWire{
+			{Type: "object", Properties: map[string]schemaWire{
+				"action": {Type: "string", Enum: []string{"search_collection"}}, "message": empty, "searchQuery": searchQuery,
+			}},
+			{Type: "object", Properties: map[string]schemaWire{
+				"action": {Type: "string", Enum: []string{"clarify", "unsupported"}}, "message": nonEmptyMessage, "searchQuery": empty,
+			}},
+		}},
+		"AssistantConfigResponse": {Type: "object", Properties: map[string]schemaWire{
+			"configured": {Type: "boolean"}, "model": {Type: "string", MaxLength: intPointer(255)},
+			"provider": provider, "providerConfigVersion": {Type: "integer", Minimum: &zero},
+			"promptVersion": promptVersion, "promptSha256": promptSHA,
+		}, Required: []string{"configured", "model", "promptSha256", "promptVersion", "provider", "providerConfigVersion"}},
+		"AssistantPlanIdentifier": {Type: "string", MinLength: intPointer(32), MaxLength: intPointer(32), Pattern: "^[a-f0-9]{32}$"},
+		"AssistantPreviewRequest": {Type: "object", Properties: map[string]schemaWire{
+			"collectionId": identifier,
+			"requestText":  {Type: "string", MinLength: intPointer(1), MaxLength: intPointer(4096)},
+		}, Required: []string{"collectionId", "requestText"}},
+		"AssistantExecuteRequest": {Type: "object", Properties: map[string]schemaWire{
+			"planId": planID,
+		}, Required: []string{"planId"}},
+		"AssistantPreviewResponse": {Type: "object", Properties: map[string]schemaWire{
+			"action":                {Type: "string", Enum: []string{"search_collection", "clarify", "unsupported"}},
+			"collectionId":          identifier,
+			"expiresAt":             {Type: "string", Format: "date-time"},
+			"message":               message,
+			"model":                 {Type: "string", MinLength: intPointer(1), MaxLength: intPointer(255)},
+			"planId":                planID,
+			"promptVersion":         promptVersion,
+			"promptSha256":          promptSHA,
+			"provider":              provider,
+			"providerConfigVersion": {Type: "integer", Minimum: &one},
+			"resultLimit":           {Type: "integer", Minimum: &eight, Maximum: &eight},
+			"searchQuery":           query,
+		}, Required: []string{"action", "collectionId", "expiresAt", "message", "model", "planId", "promptSha256", "promptVersion", "provider", "providerConfigVersion", "resultLimit", "searchQuery"}, OneOf: []schemaWire{
+			{Type: "object", Properties: map[string]schemaWire{
+				"action": {Type: "string", Enum: []string{"search_collection"}}, "message": empty, "searchQuery": searchQuery,
+			}},
+			{Type: "object", Properties: map[string]schemaWire{
+				"action": {Type: "string", Enum: []string{"clarify", "unsupported"}}, "message": nonEmptyMessage, "searchQuery": empty,
+			}},
+		}},
+		"AssistantExecuteResponse": {Type: "object", Properties: map[string]schemaWire{
+			"collectionId": identifier,
+			"hits":         {Type: "array", Items: &hit, MaxItems: intPointer(8)},
+			"planId":       planID,
+			"searchQuery":  searchQuery,
+		}, Required: []string{"collectionId", "hits", "planId", "searchQuery"}},
+	}
+	expected["AnswerRetrieval"] = schemaWire{Type: "object", Properties: map[string]schemaWire{
+		"planId": planID, "searchQuery": searchQuery, "plannerProvider": provider,
+		"plannerModel":         {Type: "string", MinLength: intPointer(1), MaxLength: intPointer(255)},
+		"plannerConfigVersion": {Type: "integer", Minimum: &one}, "plannerPromptSha256": promptSHA,
+	}, Required: []string{"planId", "plannerConfigVersion", "plannerModel", "plannerPromptSha256", "plannerProvider", "searchQuery"}}
+	for name, want := range expected {
+		actual, ok := components.Schemas[name]
+		if !ok {
+			return fmt.Errorf("assistant schema %s is missing", name)
+		}
+		// Compatibility policy is checked separately for every request/response.
+		// Compare the remaining shape without coupling prose to validation.
+		actual.AdditionalProperties = nil
+		actual.Description = ""
+		properties := make(map[string]schemaWire, len(actual.Properties))
+		for key, property := range actual.Properties {
+			property.Description = ""
+			properties[key] = property
+		}
+		if actual.Properties != nil {
+			actual.Properties = properties
+		}
+		if !reflect.DeepEqual(actual, want) {
+			return fmt.Errorf("assistant schema %s field, state or bound drift", name)
+		}
+	}
+	return nil
+}
+
+// Display labels and server capability flags must remain actual required wire
+// fields; clients must not substitute model prose or a browser OS guess.
+func validateWorkbenchDisplayFields(components componentsWire) error {
+	minimumZero := int64(0)
+	for _, expected := range []struct {
+		schema   string
+		field    string
+		property schemaWire
+	}{
+		{"Collection", "memberCount", schemaWire{Type: "integer", Minimum: &minimumZero}},
+		{"SearchHit", "documentTitle", schemaWire{Type: "string"}},
+		{"Runtime", "backupAvailable", schemaWire{Type: "boolean"}},
+	} {
+		schema, exists := components.Schemas[expected.schema]
+		property, present := schema.Properties[expected.field]
+		property.Description = ""
+		if !exists || schema.Type != "object" || !present || !containsString(schema.Required, expected.field) ||
+			!reflect.DeepEqual(property, expected.property) {
+			return fmt.Errorf("%s.%s required display field drift", expected.schema, expected.field)
+		}
 	}
 	return nil
 }

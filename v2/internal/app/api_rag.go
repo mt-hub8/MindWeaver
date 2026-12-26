@@ -47,45 +47,63 @@ type citationView struct {
 	Position   int `json:"position"`
 }
 
+type answerRetrievalView struct {
+	PlanID               string `json:"planId"`
+	SearchQuery          string `json:"searchQuery"`
+	PlannerProvider      string `json:"plannerProvider"`
+	PlannerModel         string `json:"plannerModel"`
+	PlannerConfigVersion int64  `json:"plannerConfigVersion"`
+	PlannerPromptSHA256  string `json:"plannerPromptSha256"`
+}
+
+func viewRetrieval(value *store.AnswerRetrieval) *answerRetrievalView {
+	if value == nil {
+		return nil
+	}
+	return &answerRetrievalView{value.PlanID, value.SearchQuery, value.PlannerProvider, value.PlannerModel, value.PlannerConfigVersion, value.PlannerPromptSHA256}
+}
+
 type answerView struct {
-	ID                    string             `json:"id"`
-	ConversationID        string             `json:"conversationId"`
-	ConversationRevision  int64              `json:"conversationRevision"`
-	Question              string             `json:"question"`
-	Status                string             `json:"status"`
-	Content               string             `json:"content"`
-	ProviderConfigVersion int64              `json:"providerConfigVersion"`
-	ScopeCollectionID     *string            `json:"scopeCollectionId"`
-	LimitationCode        string             `json:"limitationCode"`
-	ErrorCode             string             `json:"errorCode"`
-	CreatedAt             string             `json:"createdAt"`
-	CompletedAt           *string            `json:"completedAt"`
-	ReconcileAfter        string             `json:"reconcileAfter"`
-	Sources               []answerSourceView `json:"sources"`
-	Citations             []citationView     `json:"citations"`
+	Retrieval             *answerRetrievalView `json:"retrieval"`
+	ID                    string               `json:"id"`
+	ConversationID        string               `json:"conversationId"`
+	ConversationRevision  int64                `json:"conversationRevision"`
+	Question              string               `json:"question"`
+	Status                string               `json:"status"`
+	Content               string               `json:"content"`
+	ProviderConfigVersion int64                `json:"providerConfigVersion"`
+	ScopeCollectionID     *string              `json:"scopeCollectionId"`
+	LimitationCode        string               `json:"limitationCode"`
+	ErrorCode             string               `json:"errorCode"`
+	CreatedAt             string               `json:"createdAt"`
+	CompletedAt           *string              `json:"completedAt"`
+	ReconcileAfter        string               `json:"reconcileAfter"`
+	Sources               []answerSourceView   `json:"sources"`
+	Citations             []citationView       `json:"citations"`
 }
 
 type messageView struct {
-	ID                    string             `json:"id"`
-	ConversationID        string             `json:"conversationId"`
-	Ordinal               int                `json:"ordinal"`
-	Role                  string             `json:"role"`
-	Status                string             `json:"status"`
-	Content               string             `json:"content"`
-	ProviderConfigVersion int64              `json:"providerConfigVersion"`
-	ScopeCollectionID     *string            `json:"scopeCollectionId"`
-	LimitationCode        string             `json:"limitationCode"`
-	ErrorCode             string             `json:"errorCode"`
-	CreatedAt             string             `json:"createdAt"`
-	CompletedAt           *string            `json:"completedAt"`
-	ReconcileAfter        *string            `json:"reconcileAfter"`
-	Sources               []answerSourceView `json:"sources"`
-	Citations             []citationView     `json:"citations"`
+	Retrieval             *answerRetrievalView `json:"retrieval"`
+	ID                    string               `json:"id"`
+	ConversationID        string               `json:"conversationId"`
+	Ordinal               int                  `json:"ordinal"`
+	Role                  string               `json:"role"`
+	Status                string               `json:"status"`
+	Content               string               `json:"content"`
+	ProviderConfigVersion int64                `json:"providerConfigVersion"`
+	ScopeCollectionID     *string              `json:"scopeCollectionId"`
+	LimitationCode        string               `json:"limitationCode"`
+	ErrorCode             string               `json:"errorCode"`
+	CreatedAt             string               `json:"createdAt"`
+	CompletedAt           *string              `json:"completedAt"`
+	ReconcileAfter        *string              `json:"reconcileAfter"`
+	Sources               []answerSourceView   `json:"sources"`
+	Citations             []citationView       `json:"citations"`
 }
 
 func (api *API) ollamaConfiguration(response http.ResponseWriter, request *http.Request) {
 	if !noUnexpectedQuery(request) {
-		api.problem(response, request, transport.CodeInvalidArgument, "模型配置请求不能包含查询参数。")
+		api.problem(response, request, transport.CodeInvalidArgument, "读取模型配置的请求无效。")
 		return
 	}
 	config, err := api.rag.service.GetActiveOllamaConfig(request.Context())
@@ -110,7 +128,7 @@ func (api *API) ollamaConfiguration(response http.ResponseWriter, request *http.
 
 func (api *API) configureOllama(response http.ResponseWriter, request *http.Request) {
 	if !noUnexpectedQuery(request) {
-		api.problem(response, request, transport.CodeInvalidArgument, "模型配置请求不能包含查询参数。")
+		api.problem(response, request, transport.CodeInvalidArgument, "保存模型配置的请求无效。")
 		return
 	}
 	var body struct {
@@ -120,7 +138,7 @@ func (api *API) configureOllama(response http.ResponseWriter, request *http.Requ
 		TimeoutMilliseconds *int64 `json:"timeoutMilliseconds"`
 	}
 	if err := decodeStrictJSON(request, &body); err != nil || body.ExpectedVersion == nil || *body.ExpectedVersion < 0 || !validOllamaTimeout(body.TimeoutMilliseconds) {
-		api.problem(response, request, transport.CodeInvalidArgument, "模型配置必须包含有效的 endpoint、model、timeoutMilliseconds 与 expectedVersion。")
+		api.problem(response, request, transport.CodeInvalidArgument, "请填写有效的本机服务地址、模型名称和请求超时，并刷新后重试。")
 		return
 	}
 	config, err := api.rag.service.ConfigureOllama(request.Context(), *body.ExpectedVersion, ollama.Options{
@@ -149,7 +167,7 @@ func (api *API) configureOllama(response http.ResponseWriter, request *http.Requ
 
 func (api *API) probeOllama(response http.ResponseWriter, request *http.Request) {
 	if !noUnexpectedQuery(request) {
-		api.problem(response, request, transport.CodeInvalidArgument, "模型探测请求不能包含查询参数。")
+		api.problem(response, request, transport.CodeInvalidArgument, "检查模型连接的请求无效。")
 		return
 	}
 	var body struct {
@@ -158,7 +176,7 @@ func (api *API) probeOllama(response http.ResponseWriter, request *http.Request)
 		TimeoutMilliseconds *int64 `json:"timeoutMilliseconds"`
 	}
 	if err := decodeStrictJSON(request, &body); err != nil || !validOllamaTimeout(body.TimeoutMilliseconds) {
-		api.problem(response, request, transport.CodeInvalidArgument, "模型探测必须包含有效的 endpoint、model 与 timeoutMilliseconds。")
+		api.problem(response, request, transport.CodeInvalidArgument, "请填写有效的本机服务地址、模型名称和请求超时。")
 		return
 	}
 	models, err := api.rag.service.ProbeOllama(request.Context(), ollama.Options{
@@ -181,12 +199,12 @@ func (api *API) probeOllama(response http.ResponseWriter, request *http.Request)
 
 func (api *API) createConversation(response http.ResponseWriter, request *http.Request) {
 	if !noUnexpectedQuery(request) {
-		api.problem(response, request, transport.CodeInvalidArgument, "创建会话不能包含查询参数。")
+		api.problem(response, request, transport.CodeInvalidArgument, "创建会话的请求无效。")
 		return
 	}
 	key, ok := singleHeader(request.Header, "Idempotency-Key")
 	if !ok || !validOpaque(key, 256) {
-		api.problem(response, request, transport.CodeInvalidArgument, "Idempotency-Key 必须是 1 到 256 字节的非空值。")
+		api.problem(response, request, transport.CodeInvalidArgument, "请求无法安全提交，请重新操作。")
 		return
 	}
 	var body struct {
@@ -214,19 +232,19 @@ func (api *API) createConversation(response http.ResponseWriter, request *http.R
 
 func (api *API) conversations(response http.ResponseWriter, request *http.Request) {
 	if !noUnexpectedQuery(request, "limit", "cursor") {
-		api.problem(response, request, transport.CodeInvalidArgument, "会话目录包含未知查询参数。")
+		api.problem(response, request, transport.CodeInvalidArgument, "会话列表请求无效，请刷新后重试。")
 		return
 	}
 	limit, err := queryLimit(request, 50)
 	if err != nil || limit > 50 {
-		api.problem(response, request, transport.CodeInvalidArgument, "limit 必须是 1 到 50。")
+		api.problem(response, request, transport.CodeInvalidArgument, "每次加载会话的数量无效，请刷新后重试。")
 		return
 	}
 	var after *store.HistoryCursor
 	if raw, exists := optionalQuery(request, "cursor"); exists {
 		stamp, id, cursorErr := decodeAPICursor(raw, conversationCursorKind, "")
 		if cursorErr != nil {
-			api.problem(response, request, transport.CodeInvalidArgument, "会话 cursor 无效或不属于此目录。")
+			api.problem(response, request, transport.CodeInvalidArgument, "无法继续加载会话，请刷新后重试。")
 			return
 		}
 		after = &store.HistoryCursor{CreatedAt: stamp, ID: id}
@@ -245,7 +263,7 @@ func (api *API) conversations(response http.ResponseWriter, request *http.Reques
 	if page.NextCursor != nil {
 		next, err = encodeAPICursor(conversationCursorKind, "", page.NextCursor.CreatedAt, page.NextCursor.ID)
 		if err != nil {
-			api.problem(response, request, transport.CodeInternal, "会话目录游标编码失败。")
+			api.problem(response, request, transport.CodeInternal, "暂时无法继续加载会话。")
 			return
 		}
 	}
@@ -257,7 +275,7 @@ func (api *API) conversations(response http.ResponseWriter, request *http.Reques
 
 func (api *API) deleteConversation(response http.ResponseWriter, request *http.Request) {
 	if !noUnexpectedQuery(request) {
-		api.problem(response, request, transport.CodeInvalidArgument, "删除会话不能包含查询参数。")
+		api.problem(response, request, transport.CodeInvalidArgument, "删除会话的请求无效。")
 		return
 	}
 	var body struct {
@@ -265,7 +283,7 @@ func (api *API) deleteConversation(response http.ResponseWriter, request *http.R
 		ExpectedRevision *int64 `json:"expectedRevision"`
 	}
 	if err := decodeStrictJSON(request, &body); err != nil || !validIdentifier(body.ConversationID) || body.ExpectedRevision == nil || *body.ExpectedRevision < 0 {
-		api.problem(response, request, transport.CodeInvalidArgument, "删除会话必须包含有效且唯一的 conversationId 与 expectedRevision。")
+		api.problem(response, request, transport.CodeInvalidArgument, "请选择要删除的会话，刷新后重试。")
 		return
 	}
 	deleted, err := api.rag.service.DeleteConversation(request.Context(), body.ConversationID, *body.ExpectedRevision)
@@ -282,24 +300,24 @@ func (api *API) deleteConversation(response http.ResponseWriter, request *http.R
 
 func (api *API) conversationMessages(response http.ResponseWriter, request *http.Request) {
 	if !noUnexpectedQuery(request, "conversation_id", "limit", "cursor") {
-		api.problem(response, request, transport.CodeInvalidArgument, "消息历史包含未知查询参数。")
+		api.problem(response, request, transport.CodeInvalidArgument, "回答历史请求无效，请刷新后重试。")
 		return
 	}
 	conversationID, ok := oneQuery(request, "conversation_id")
 	if !ok || !validIdentifier(conversationID) {
-		api.problem(response, request, transport.CodeInvalidArgument, "conversation_id 必须是唯一且有效的标识符。")
+		api.problem(response, request, transport.CodeInvalidArgument, "请选择有效的会话。")
 		return
 	}
 	limit, err := queryLimit(request, 50)
 	if err != nil || limit > 50 {
-		api.problem(response, request, transport.CodeInvalidArgument, "limit 必须是 1 到 50。")
+		api.problem(response, request, transport.CodeInvalidArgument, "每次加载历史的数量无效，请刷新后重试。")
 		return
 	}
 	var after *store.HistoryCursor
 	if raw, exists := optionalQuery(request, "cursor"); exists {
 		stamp, id, cursorErr := decodeAPICursor(raw, conversationMessageCursorKind, conversationID)
 		if cursorErr != nil {
-			api.problem(response, request, transport.CodeInvalidArgument, "消息 cursor 无效或不属于此会话。")
+			api.problem(response, request, transport.CodeInvalidArgument, "无法继续加载回答历史，请刷新后重试。")
 			return
 		}
 		after = &store.HistoryCursor{CreatedAt: stamp, ID: id}
@@ -318,7 +336,7 @@ func (api *API) conversationMessages(response http.ResponseWriter, request *http
 	if page.NextCursor != nil {
 		next, err = encodeAPICursor(conversationMessageCursorKind, conversationID, page.NextCursor.CreatedAt, page.NextCursor.ID)
 		if err != nil {
-			api.problem(response, request, transport.CodeInternal, "消息历史游标编码失败。")
+			api.problem(response, request, transport.CodeInternal, "暂时无法继续加载回答历史。")
 			return
 		}
 	}
@@ -330,12 +348,12 @@ func (api *API) conversationMessages(response http.ResponseWriter, request *http
 
 func (api *API) ask(response http.ResponseWriter, request *http.Request) {
 	if !noUnexpectedQuery(request) {
-		api.problem(response, request, transport.CodeInvalidArgument, "Ask 请求不能包含查询参数。")
+		api.problem(response, request, transport.CodeInvalidArgument, "提交问题的请求无效。")
 		return
 	}
 	key, ok := singleHeader(request.Header, "Idempotency-Key")
 	if !ok || !validOpaque(key, 256) {
-		api.problem(response, request, transport.CodeInvalidArgument, "Idempotency-Key 必须是 1 到 256 字节的非空值。")
+		api.problem(response, request, transport.CodeInvalidArgument, "请求无法安全提交，请重新操作。")
 		return
 	}
 	var body struct {
@@ -345,7 +363,7 @@ func (api *API) ask(response http.ResponseWriter, request *http.Request) {
 		ScopeCollectionID *string `json:"scopeCollectionId"`
 	}
 	if err := decodeStrictJSON(request, &body); err != nil || !validIdentifier(body.ConversationID) || body.ExpectedRevision == nil || *body.ExpectedRevision < 0 || !validDisplay(body.Question, rag.MaxQuestionBytes) || (body.ScopeCollectionID != nil && !validIdentifier(*body.ScopeCollectionID)) {
-		api.problem(response, request, transport.CodeInvalidArgument, "Ask 必须包含有效且唯一的 conversationId、expectedRevision、不超过 1024 UTF-8 字节的 question 与可选 scopeCollectionId。")
+		api.problem(response, request, transport.CodeInvalidArgument, "请选择会话和有效的资料范围，并输入不超过 1024 UTF-8 字节的问题。")
 		return
 	}
 	answer, err := api.rag.Ask(request.Context(), rag.AskRequest{
@@ -374,12 +392,12 @@ func (api *API) ask(response http.ResponseWriter, request *http.Request) {
 
 func (api *API) answer(response http.ResponseWriter, request *http.Request) {
 	if !noUnexpectedQuery(request, "id") {
-		api.problem(response, request, transport.CodeInvalidArgument, "回答请求包含未知查询参数。")
+		api.problem(response, request, transport.CodeInvalidArgument, "读取回答状态的请求无效。")
 		return
 	}
 	id, ok := oneQuery(request, "id")
 	if !ok || !validIdentifier(id) {
-		api.problem(response, request, transport.CodeInvalidArgument, "id 必须是唯一且有效的回答标识符。")
+		api.problem(response, request, transport.CodeInvalidArgument, "找不到对应的回答，请刷新历史后重试。")
 		return
 	}
 	answer, err := api.rag.service.GetAnswer(request.Context(), id)
@@ -395,7 +413,7 @@ func (api *API) answer(response http.ResponseWriter, request *http.Request) {
 		response.Header().Set("Retry-After", "1")
 	case validTerminalAnswer(answer):
 	default:
-		api.problem(response, request, transport.CodeInternal, "持久回答状态无效；请在诊断面板检查本地数据库。")
+		api.problem(response, request, transport.CodeInternal, "回答状态无法读取，请刷新历史并检查运行诊断。")
 		return
 	}
 	writeJSON(response, status, struct {
@@ -430,7 +448,8 @@ func viewAnswer(answer store.Answer) answerView {
 		reconcileAfter = formatTime(answer.ReconcileAfter)
 	}
 	return answerView{
-		ID: answer.ID, ConversationID: answer.ConversationID,
+		Retrieval: viewRetrieval(answer.Retrieval),
+		ID:        answer.ID, ConversationID: answer.ConversationID,
 		ConversationRevision: answer.ConversationRevision, Question: answer.Question,
 		Status: string(answer.Status), Content: answer.Content,
 		ProviderConfigVersion: answer.ProviderConfigVersion,
@@ -444,7 +463,8 @@ func viewAnswer(answer store.Answer) answerView {
 
 func viewMessage(message store.ConversationMessage) messageView {
 	return messageView{
-		ID: message.ID, ConversationID: message.ConversationID, Ordinal: message.Ordinal,
+		Retrieval: viewRetrieval(message.Retrieval),
+		ID:        message.ID, ConversationID: message.ConversationID, Ordinal: message.Ordinal,
 		Role: message.Role, Status: string(message.Status), Content: message.Content,
 		ProviderConfigVersion: message.ProviderConfigVersion,
 		ScopeCollectionID:     cloneOptionalString(message.ScopeCollectionID),

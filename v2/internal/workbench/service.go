@@ -407,6 +407,18 @@ func (s *Service) ListCollectionsPage(ctx context.Context, limit int, after *sto
 	return s.database.ListCollectionsPage(ctx, limit, after)
 }
 
+func (s *Service) RenameCollectionExpected(ctx context.Context, collectionID, name string, expectedRevision int64) (store.Collection, bool, error) {
+	name, err := boundedTrimmed("collection name", name, 1024)
+	if err != nil {
+		return store.Collection{}, false, err
+	}
+	return s.database.RenameCollectionExpected(ctx, collectionID, name, expectedRevision)
+}
+
+func (s *Service) DeleteCollectionExpected(ctx context.Context, collectionID string, expectedRevision int64) (bool, error) {
+	return s.database.DeleteCollectionExpected(ctx, collectionID, expectedRevision)
+}
+
 func (s *Service) ListCollectionMembersPage(ctx context.Context, collectionID string, limit int, after *store.CollectionMemberCursor) (store.CollectionMemberPage, error) {
 	return s.database.ListCollectionMembersPage(ctx, collectionID, limit, after)
 }

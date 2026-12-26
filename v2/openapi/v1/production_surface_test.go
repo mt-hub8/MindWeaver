@@ -924,7 +924,12 @@ func TestModuleGoEnvironmentOverridesHostileAmbientTargetSettings(t *testing.T) 
 
 func newGoModuleFixture(t *testing.T, module string, files map[string]string) string {
 	t.Helper()
-	root := t.TempDir()
+	// Go resolves macOS /var to /private/var in package directories. Match that
+	// physical fixture root without weakening production path containment.
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, exists := files["go.mod"]; !exists {
 		files["go.mod"] = "module " + module + "\n\ngo 1.26\n"
 	}

@@ -112,11 +112,12 @@ type Document struct {
 
 // Collection is the minimal collection projection.
 type Collection struct {
-	ID        string
-	Name      string
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	Revision  int64
+	ID          string
+	Name        string
+	MemberCount int
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	Revision    int64
 }
 
 // DocumentCursor is the exact keyset position for newest-first catalog reads.
@@ -558,8 +559,9 @@ func (s *Store) CreateCollection(ctx context.Context, id, name string) (Collecti
 }
 
 // CreateCollectionIdempotent binds the caller's durable command identity to
-// exactly one normalized name. A replay returns the original projection;
-// reusing that identity for another name conflicts.
+// exactly one normalized creation name. A replay returns the current
+// projection even if the collection was later renamed; reusing that identity
+// for a different creation request conflicts.
 func (s *Store) CreateCollectionIdempotent(ctx context.Context, id, name string) (Collection, bool, error) {
 	if err := validateIdentifier("collection id", id); err != nil {
 		return Collection{}, false, err
@@ -571,10 +573,16 @@ func (s *Store) CreateCollectionIdempotent(ctx context.Context, id, name string)
 	var collection Collection
 	created := false
 	err := s.withTx(ctx, func(tx *sql.Tx) error {
-		existing, err := scanCollection(tx.QueryRowContext(ctx, collectionSelect+" WHERE id = ?", id))
+		existing, err := scanCollection(tx.QueryRowContext(ctx, collectionSelect+" WHERE c.id = ?", id))
 		switch {
 		case err == nil:
-			if existing.Name != name {
+			var creationName string
+			if err := tx.QueryRowContext(ctx, `
+				SELECT coalesce(creation_name, name) FROM collections WHERE id = ?
+			`, id).Scan(&creationName); err != nil {
+				return fmt.Errorf("sqlite: read collection creation identity: %w", err)
+			}
+			if creationName != name {
 				return ErrIdempotencyConflict
 			}
 			collection = existing
@@ -592,12 +600,13 @@ func (s *Store) CreateCollectionIdempotent(ctx context.Context, id, name string)
 		}
 		now := s.nowMicros()
 		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO collections(id, name, created_at, updated_at) VALUES (?, ?, ?, ?)
-		`, id, name, now, now); err != nil {
+			INSERT INTO collections(id, name, created_at, updated_at, creation_name)
+			VALUES (?, ?, ?, ?, ?)
+		`, id, name, now, now, name); err != nil {
 			return fmt.Errorf("sqlite: create collection: %w", err)
 		}
 		collection = Collection{
-			ID: id, Name: name, CreatedAt: time.UnixMicro(now).UTC(),
+			ID: id, Name: name, MemberCount: 0, CreatedAt: time.UnixMicro(now).UTC(),
 			UpdatedAt: time.UnixMicro(now).UTC(), Revision: now,
 		}
 		created = true
@@ -614,7 +623,7 @@ func (s *Store) GetCollection(ctx context.Context, id string) (Collection, error
 	if err := validateIdentifier("collection id", id); err != nil {
 		return Collection{}, err
 	}
-	collection, err := scanCollection(s.db.QueryRowContext(ctx, collectionSelect+" WHERE id = ?", id))
+	collection, err := scanCollection(s.db.QueryRowContext(ctx, collectionSelect+" WHERE c.id = ?", id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Collection{}, ErrNotFound
 	}
@@ -636,10 +645,10 @@ func (s *Store) ListCollectionsPage(ctx context.Context, limit int, after *Colle
 		if err != nil {
 			return CollectionPage{}, err
 		}
-		query += " WHERE (created_at < ? OR (created_at = ? AND id > ?))"
+		query += " WHERE (c.created_at < ? OR (c.created_at = ? AND c.id > ?))"
 		args = append(args, stamp, stamp, after.ID)
 	}
-	query += " ORDER BY created_at DESC, id ASC LIMIT ?"
+	query += " ORDER BY c.created_at DESC, c.id ASC LIMIT ?"
 	args = append(args, limit+1)
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -664,6 +673,117 @@ func (s *Store) ListCollectionsPage(ctx context.Context, limit int, after *Colle
 		page.Next = &CollectionCursor{CreatedAt: last.CreatedAt, ID: last.ID}
 	}
 	return page, nil
+}
+
+// RenameCollectionExpected changes the user-visible name at the exact observed
+// collection revision. Repeating a rename after it has already reached the
+// requested name is an idempotent desired-state replay.
+func (s *Store) RenameCollectionExpected(ctx context.Context, collectionID, name string, expectedRevision int64) (Collection, bool, error) {
+	if err := validateIdentifier("collection id", collectionID); err != nil {
+		return Collection{}, false, err
+	}
+	name = strings.TrimSpace(name)
+	if !validDisplayText(name, maxDocumentTitleBytes) {
+		return Collection{}, false, errors.New("sqlite: collection name must contain 1 to 1024 safe UTF-8 bytes")
+	}
+	if expectedRevision < 0 {
+		return Collection{}, false, errors.New("sqlite: expected collection revision must not be negative")
+	}
+	var collection Collection
+	changed := false
+	err := s.withTx(ctx, func(tx *sql.Tx) error {
+		current, err := scanCollection(tx.QueryRowContext(ctx, collectionSelect+" WHERE c.id = ?", collectionID))
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("sqlite: read collection for rename: %w", err)
+		}
+		if current.Name == name {
+			collection = current
+			return nil
+		}
+		if current.Revision != expectedRevision {
+			return ErrRevisionConflict
+		}
+		var conflictingID string
+		err = tx.QueryRowContext(ctx, `
+			SELECT id FROM collections
+			WHERE name = ? COLLATE NOCASE AND id <> ?
+		`, name, collectionID).Scan(&conflictingID)
+		switch {
+		case err == nil:
+			return ErrCollectionNameConflict
+		case !errors.Is(err, sql.ErrNoRows):
+			return fmt.Errorf("sqlite: inspect renamed collection name: %w", err)
+		}
+		now := s.nowMicros()
+		updated, err := tx.ExecContext(ctx, `
+			UPDATE collections
+			SET name = ?, updated_at = max(updated_at + 1, ?)
+			WHERE id = ? AND updated_at = ?
+		`, name, now, collectionID, expectedRevision)
+		if err != nil {
+			return fmt.Errorf("sqlite: rename collection: %w", err)
+		}
+		if rows, err := updated.RowsAffected(); err != nil || rows != 1 {
+			return ErrRevisionConflict
+		}
+		collection, err = scanCollection(tx.QueryRowContext(ctx, collectionSelect+" WHERE c.id = ?", collectionID))
+		if err != nil {
+			return fmt.Errorf("sqlite: read renamed collection: %w", err)
+		}
+		changed = true
+		return nil
+	})
+	if err != nil {
+		return Collection{}, false, err
+	}
+	return collection, changed, nil
+}
+
+// DeleteCollectionExpected removes only the collection and its membership
+// edges. Documents remain intact. A missing collection is an idempotent
+// deleted=false result; a present collection requires the exact revision.
+func (s *Store) DeleteCollectionExpected(ctx context.Context, collectionID string, expectedRevision int64) (bool, error) {
+	if err := validateIdentifier("collection id", collectionID); err != nil {
+		return false, err
+	}
+	if expectedRevision < 0 {
+		return false, errors.New("sqlite: expected collection revision must not be negative")
+	}
+	deleted := false
+	err := s.withTx(ctx, func(tx *sql.Tx) error {
+		var currentRevision int64
+		err := tx.QueryRowContext(ctx, `
+			SELECT updated_at FROM collections WHERE id = ?
+		`, collectionID).Scan(&currentRevision)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("sqlite: read collection before deletion: %w", err)
+		}
+		if currentRevision != expectedRevision {
+			return ErrRevisionConflict
+		}
+		result, err := tx.ExecContext(ctx, `
+			DELETE FROM collections WHERE id = ? AND updated_at = ?
+		`, collectionID, expectedRevision)
+		if err != nil {
+			return fmt.Errorf("sqlite: delete collection: %w", err)
+		}
+		rows, err := result.RowsAffected()
+		if err != nil {
+			return fmt.Errorf("sqlite: count deleted collections: %w", err)
+		}
+		if rows != 1 {
+			return ErrRevisionConflict
+		}
+		deleted = true
+		return nil
+	})
+	return deleted, err
 }
 
 // AddDocumentToCollection idempotently records one side of the real M:N
@@ -702,7 +822,7 @@ func (s *Store) ListCollectionMembersPage(ctx context.Context, collectionID stri
 		return CollectionMemberPage{}, fmt.Errorf("sqlite: begin collection member read: %w", err)
 	}
 	defer tx.Rollback()
-	collection, err := scanCollection(tx.QueryRowContext(ctx, collectionSelect+" WHERE id = ?", collectionID))
+	collection, err := scanCollection(tx.QueryRowContext(ctx, collectionSelect+" WHERE c.id = ?", collectionID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return CollectionMemberPage{}, ErrNotFound
 	}
@@ -771,7 +891,7 @@ func (s *Store) mutateCollectionMember(ctx context.Context, collectionID, docume
 	var collection Collection
 	changed := false
 	err := s.withTx(ctx, func(tx *sql.Tx) error {
-		current, err := scanCollection(tx.QueryRowContext(ctx, collectionSelect+" WHERE id = ?", collectionID))
+		current, err := scanCollection(tx.QueryRowContext(ctx, collectionSelect+" WHERE c.id = ?", collectionID))
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -830,7 +950,7 @@ func (s *Store) mutateCollectionMember(ctx context.Context, collectionID, docume
 		if rows, err := updated.RowsAffected(); err != nil || rows != 1 {
 			return ErrRevisionConflict
 		}
-		collection, err = scanCollection(tx.QueryRowContext(ctx, collectionSelect+" WHERE id = ?", collectionID))
+		collection, err = scanCollection(tx.QueryRowContext(ctx, collectionSelect+" WHERE c.id = ?", collectionID))
 		if err != nil {
 			return fmt.Errorf("sqlite: read updated collection: %w", err)
 		}
@@ -884,12 +1004,25 @@ func scanDocument(row scanner) (Document, error) {
 	return document, nil
 }
 
-const collectionSelect = `SELECT id, name, created_at, updated_at FROM collections`
+// MemberCount intentionally counts only active documents. Trashed and
+// purge-pending documents cannot participate in Search or Ask, so counting
+// their retained membership edges would make a product-empty collection look
+// usable. Restoring a document makes it count again without rewriting the edge.
+const collectionSelect = `
+	SELECT c.id, c.name,
+		(
+			SELECT count(*)
+			FROM collection_documents AS cd
+			JOIN documents AS d ON d.id = cd.document_id
+			WHERE cd.collection_id = c.id AND d.status = 'active'
+		),
+		c.created_at, c.updated_at
+	FROM collections AS c`
 
 func scanCollection(row scanner) (Collection, error) {
 	var collection Collection
 	var createdAt, updatedAt int64
-	if err := row.Scan(&collection.ID, &collection.Name, &createdAt, &updatedAt); err != nil {
+	if err := row.Scan(&collection.ID, &collection.Name, &collection.MemberCount, &createdAt, &updatedAt); err != nil {
 		return Collection{}, err
 	}
 	collection.CreatedAt = time.UnixMicro(createdAt).UTC()

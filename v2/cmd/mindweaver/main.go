@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -50,15 +51,39 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 		return runRecovery(ctx, args[1:], stdout)
 	case "serve":
 		return runServe(ctx, args[1:], stdout)
+	case "mcp":
+		return runMCP(ctx, args[1:], os.Stdin, stdout)
 	default:
 		return apperror.New(apperror.KindInvalid, "cli.command_unknown", "unknown command; run mindweaver help")
 	}
+}
+
+func runMCP(ctx context.Context, args []string, stdin *os.File, stdout io.Writer) error {
+	flags := flag.NewFlagSet("mcp", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	var opts app.MCPOptions
+	flags.StringVar(&opts.Directory, "context-dir", "", "absolute local project context directory")
+	flags.BoolVar(&opts.ReadOnly, "read-only", false, "expose only retrieval tools")
+	flags.StringVar(&opts.Model, "model", "", "optional local Ollama chat model")
+	flags.StringVar(&opts.Endpoint, "ollama", "http://127.0.0.1:11434", "literal loopback Ollama URL")
+	if flags.Parse(args) != nil || flags.NArg() != 0 || !filepath.IsAbs(opts.Directory) || (opts.ReadOnly && opts.Model != "") {
+		return apperror.New(apperror.KindInvalid, "cli.mcp_flags", "mcp requires -context-dir <absolute-directory> and accepts either -read-only or an optional -model")
+	}
+	stop := context.AfterFunc(ctx, func() { _ = stdin.Close() })
+	defer stop()
+	err := app.ServeMCP(ctx, opts, stdin, stdout)
+	if ctx.Err() != nil {
+		return nil
+	}
+	return apperror.Wrap(err, apperror.KindUnavailable, "mcp.unavailable", "cli.mcp", "cannot serve local MCP; check the context directory, local model options and stdio stream")
 }
 
 func runServe(ctx context.Context, args []string, stdout io.Writer) error {
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	file := flags.String("config", config.DefaultFileName, "configuration file")
+	contextDir := flags.String("context-dir", "", "project context directory (default: contexts next to configuration)")
+	assistantFile := flags.String("assistant-config", "", "optional local assistant configuration snapshot")
 	firstVault := flags.String("vault", "./vault", "Vault root used only on first run")
 	noBrowser := flags.Bool("no-browser", false, "print the local URL without opening a browser")
 	if err := flags.Parse(args); err != nil {
@@ -68,7 +93,7 @@ func runServe(ctx context.Context, args []string, stdout io.Writer) error {
 		return apperror.New(apperror.KindInvalid, "cli.arguments_unexpected", "serve does not accept positional arguments")
 	}
 
-	application, err := app.Start(ctx, app.Options{ConfigPath: *file, FirstRunVaultRoot: *firstVault})
+	application, err := app.Start(ctx, app.Options{ConfigPath: *file, ContextDir: *contextDir, AssistantConfigPath: *assistantFile, FirstRunVaultRoot: *firstVault})
 	if err != nil {
 		if errors.Is(err, vault.ErrLocked) {
 			return apperror.Wrap(err, apperror.KindConflict, "runtime.vault_locked", "cli.serve", "this Vault is already open in another MindWeaver process")
@@ -190,17 +215,20 @@ func exitCode(err error) int {
 }
 
 func printUsage(writer io.Writer) error {
-	_, err := fmt.Fprintln(writer, `MindWeaver local workbench (Go rewrite)
+	_, err := fmt.Fprintln(writer, `MindWeaver local context platform
 
 Usage:
   mindweaver
-  mindweaver serve [-config mindweaver.v1.json] [-vault ./vault] [-no-browser]
+  mindweaver serve [-config mindweaver.v1.json] [-context-dir ./contexts] [-assistant-config assistant.json] [-vault ./vault] [-no-browser]
+  mindweaver mcp -context-dir <absolute-directory> [-read-only | -model <name> [-ollama http://127.0.0.1:11434]]
   mindweaver version
   mindweaver config init  [-file mindweaver.v1.json] [-vault ./vault]
   mindweaver config check [-file mindweaver.v1.json]
   mindweaver recovery verify  -backup <backup-directory>
   mindweaver recovery restore -backup <backup-directory> -vault <new-vault-directory>
 
+MCP exposes only the specified project over stdio. Use the same context
+directory for serve and each client. Vault backups exclude project contexts.
 Recovery is a mutually exclusive startup mode. Backups are plaintext, and
 restore never overwrites or merges an existing Vault.`)
 	return outputError(err)

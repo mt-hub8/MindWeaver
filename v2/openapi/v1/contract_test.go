@@ -150,6 +150,127 @@ func TestOpenAPIDisclosesLiteralPhraseRetrievalBoundary(t *testing.T) {
 	}
 }
 
+func TestAssistantWireBoundaryFailsClosed(t *testing.T) {
+	t.Parallel()
+	openAPI, surface := contract.Documents()
+	tests := []struct {
+		name   string
+		schema string
+		mutate func(map[string]any)
+	}{
+		{"answer plan accepts a two character question", "AnswerPlanPreviewRequest", func(schema map[string]any) {
+			schema["properties"].(map[string]any)["question"].(map[string]any)["minLength"] = 2
+		}},
+		{"answer plan omits scope", "AnswerPlanPreviewRequest", func(schema map[string]any) {
+			schema["required"] = []any{"question"}
+		}},
+		{"answer confirmation accepts a client scope", "AnswerFromPlanRequest", func(schema map[string]any) {
+			schema["properties"].(map[string]any)["scopeCollectionId"] = map[string]any{"$ref": "#/components/schemas/Identifier"}
+		}},
+		{"answer confirmation omits original question", "AnswerFromPlanRequest", func(schema map[string]any) {
+			schema["required"] = []any{"conversationId", "expectedRevision", "planId"}
+		}},
+		{"answer plan response invents result limit", "AnswerPlanPreviewResponse", func(schema map[string]any) {
+			schema["properties"].(map[string]any)["resultLimit"] = map[string]any{"type": "integer"}
+		}},
+		{"answer plan response omits action invariants", "AnswerPlanPreviewResponse", func(schema map[string]any) {
+			delete(schema, "oneOf")
+		}},
+		{"renamed request scope", "AssistantPreviewRequest", func(schema map[string]any) {
+			properties := schema["properties"].(map[string]any)
+			properties["scopeCollectionId"] = properties["collectionId"]
+			delete(properties, "collectionId")
+			schema["required"] = []any{"requestText", "scopeCollectionId"}
+		}},
+		{"client supplied execution query", "AssistantExecuteRequest", func(schema map[string]any) {
+			schema["properties"].(map[string]any)["searchQuery"] = map[string]any{"type": "string"}
+		}},
+		{"optional preview scope", "AssistantPreviewRequest", func(schema map[string]any) {
+			schema["required"] = []any{"requestText"}
+		}},
+		{"unbounded user request", "AssistantPreviewRequest", func(schema map[string]any) {
+			delete(schema["properties"].(map[string]any)["requestText"].(map[string]any), "maxLength")
+		}},
+		{"missing action invariants", "AssistantPreviewResponse", func(schema map[string]any) {
+			delete(schema, "oneOf")
+		}},
+		{"missing assistant prompt hash", "AssistantPreviewResponse", func(schema map[string]any) {
+			delete(schema["properties"].(map[string]any), "promptSha256")
+		}},
+		{"assistant still pins built-in prompt", "AssistantPreviewResponse", func(schema map[string]any) {
+			schema["properties"].(map[string]any)["promptVersion"] = map[string]any{"type": "string", "enum": []any{"collection-search-v1"}}
+		}},
+		{"missing assistant configuration provider", "AssistantConfigResponse", func(schema map[string]any) {
+			delete(schema["properties"].(map[string]any), "provider")
+		}},
+		{"leaked deployment path", "AssistantConfigResponse", func(schema map[string]any) {
+			schema["properties"].(map[string]any)["promptFile"] = map[string]any{"type": "string"}
+		}},
+		{"unbounded assistant prompt hash", "AssistantConfigResponse", func(schema map[string]any) {
+			delete(schema["properties"].(map[string]any)["promptSha256"].(map[string]any), "pattern")
+		}},
+		{"two character execution query", "AssistantExecuteResponse", func(schema map[string]any) {
+			schema["properties"].(map[string]any)["searchQuery"].(map[string]any)["minLength"] = 2
+		}},
+		{"increased result budget", "AssistantPreviewResponse", func(schema map[string]any) {
+			schema["properties"].(map[string]any)["resultLimit"].(map[string]any)["maximum"] = 100
+		}},
+		{"unbounded source results", "AssistantExecuteResponse", func(schema map[string]any) {
+			delete(schema["properties"].(map[string]any)["hits"].(map[string]any), "maxItems")
+		}},
+		{"invented pagination", "AssistantExecuteResponse", func(schema map[string]any) {
+			schema["properties"].(map[string]any)["nextOffset"] = map[string]any{"type": "integer"}
+		}},
+		{"durable identifier substituted", "AssistantExecuteRequest", func(schema map[string]any) {
+			schema["properties"].(map[string]any)["planId"].(map[string]any)["$ref"] = "#/components/schemas/Identifier"
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			mutated := mutateObject(t, openAPI, func(document map[string]any) {
+				schema := document["components"].(map[string]any)["schemas"].(map[string]any)[test.schema].(map[string]any)
+				test.mutate(schema)
+			})
+			if _, err := contract.Validate(mutated, surface); err == nil {
+				t.Fatal("assistant wire boundary drift unexpectedly validated")
+			}
+		})
+	}
+}
+
+func TestWorkbenchDisplayFieldsRemainRequiredAndTyped(t *testing.T) {
+	t.Parallel()
+	openAPI, surface := contract.Documents()
+	for _, field := range []struct{ schema, name, wrongType string }{
+		{"Collection", "memberCount", "string"},
+		{"SearchHit", "documentTitle", "integer"},
+		{"Runtime", "backupAvailable", "integer"},
+	} {
+		for _, mutation := range []string{"missing", "optional", "wrong type"} {
+			t.Run(field.schema+"/"+mutation, func(t *testing.T) {
+				t.Parallel()
+				mutated := mutateObject(t, openAPI, func(document map[string]any) {
+					schema := document["components"].(map[string]any)["schemas"].(map[string]any)[field.schema].(map[string]any)
+					properties := schema["properties"].(map[string]any)
+					switch mutation {
+					case "missing":
+						delete(properties, field.name)
+					case "optional":
+						required := schema["required"].([]any)
+						schema["required"] = slices.DeleteFunc(required, func(value any) bool { return value == field.name })
+					case "wrong type":
+						properties[field.name] = map[string]any{"type": field.wrongType}
+					}
+				})
+				if _, err := contract.Validate(mutated, surface); err == nil {
+					t.Fatal("required workbench display field drift unexpectedly validated")
+				}
+			})
+		}
+	}
+}
+
 func TestContractFailsClosed(t *testing.T) {
 	t.Parallel()
 	openAPI, surface := contract.Documents()
@@ -579,6 +700,7 @@ func assertRouteSurface(t *testing.T, root string, routes []contract.SurfaceRout
 	}
 
 	idempotent := map[string]bool{
+		"answerFromPlan":     true,
 		"createBackup":       true,
 		"uploadDocument":     true,
 		"createCollection":   true,
@@ -612,18 +734,31 @@ func extractAPIRoutes(t *testing.T, filename string) []routeIdentity {
 		t.Fatal(err)
 	}
 	handlerOperations := map[string]string{
-		"runtime": "getRuntime", "diagnostics": "getDiagnostics", "upload": "uploadDocument",
+		"listContexts":        "listContexts",
+		"saveContext":         "saveContext",
+		"forgetContext":       "forgetContext",
+		"recallContext":       "recallContext",
+		"listContextSessions": "listContextSessions",
+		"clearContextSession": "clearContextSession",
+		"contextHistory":      "contextHistory",
+		"appendContextTurn":   "appendContextTurn",
+		"contextChat":         "contextChat",
+		"runtime":             "getRuntime", "diagnostics": "getDiagnostics", "upload": "uploadDocument",
 		"createBackup": "createBackup", "backupStatus": "getBackupStatus", "cancelBackup": "cancelBackup",
 		"documents": "listDocuments", "retryDocumentIngestion": "retryDocumentIngestion",
 		"trashDocument": "trashDocument", "restoreDocument": "restoreDocument", "purgeDocument": "purgeDocument",
 		"purgeStatus": "getPurgeStatus", "purges": "listPurges", "job": "getJob", "cancelJob": "cancelJob",
 		"search": "search", "createCollection": "createCollection", "collections": "listCollections",
+		"renameCollection": "renameCollection", "deleteCollection": "deleteCollection",
 		"addCollectionMember": "addCollectionMember", "collectionMembers": "listCollectionMembers",
 		"removeCollectionMember": "removeCollectionMember", "ollamaConfiguration": "getOllamaConfiguration",
 		"configureOllama": "configureOllama", "probeOllama": "probeOllama",
 		"createConversation": "createConversation", "conversations": "listConversations",
 		"deleteConversation": "deleteConversation", "conversationMessages": "listConversationMessages",
 		"ask": "ask", "answer": "getAnswer",
+		"previewAnswerPlan": "previewAnswerPlan", "answerFromPlan": "answerFromPlan",
+		"previewAssistant": "previewAssistant", "executeAssistant": "executeAssistant",
+		"assistantConfiguration": "getAssistantConfiguration",
 	}
 	var result []routeIdentity
 	for _, declaration := range file.Decls {
@@ -661,8 +796,8 @@ func extractAPIRoutes(t *testing.T, filename string) []routeIdentity {
 			return false
 		})
 	}
-	if len(result) != 30 {
-		t.Fatalf("extracted %d API routes, want 30", len(result))
+	if len(result) != 46 {
+		t.Fatalf("extracted %d API routes, want 46", len(result))
 	}
 	return result
 }
@@ -1378,5 +1513,5 @@ func ExampleValidateEmbedded() {
 		panic(err)
 	}
 	fmt.Println(len(snapshot.Routes))
-	// Output: 34
+	// Output: 50
 }

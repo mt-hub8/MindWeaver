@@ -156,6 +156,43 @@ func TestLifecycleMigrationTranslatesPreexistingSoftDeleteStates(t *testing.T) {
 	}
 }
 
+func TestCollectionLifecycleMigrationPreservesCreationIdentity(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "populated-v8.db")
+	createSchemaFixture(t, path, 8)
+	fixture, err := openConfiguredFixture(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := testTime.UnixMicro()
+	if _, err := fixture.ExecContext(t.Context(), `
+		INSERT INTO collections(id, name, created_at, updated_at)
+		VALUES ('migrated-collection', 'Original name', ?, ?)
+	`, now, now); err != nil {
+		_ = fixture.Close()
+		t.Fatal(err)
+	}
+	if err := fixture.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	upgraded, err := Open(t.Context(), path, Options{BusyTimeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer upgraded.Close()
+	renamed, changed, err := upgraded.RenameCollectionExpected(t.Context(), "migrated-collection", "New name", now)
+	if err != nil || !changed || renamed.Name != "New name" {
+		t.Fatalf("rename migrated collection = %#v, changed=%t, err=%v", renamed, changed, err)
+	}
+	replay, created, err := upgraded.CreateCollectionIdempotent(t.Context(), "migrated-collection", "Original name")
+	if err != nil || created || replay != renamed {
+		t.Fatalf("migrated creation replay = %#v, created=%t, err=%v", replay, created, err)
+	}
+	if _, _, err := upgraded.CreateCollectionIdempotent(t.Context(), "migrated-collection", "New name"); !errors.Is(err, ErrIdempotencyConflict) {
+		t.Fatalf("migrated changed creation request error = %v", err)
+	}
+}
+
 func TestPDFIngestionMigrationPreservesPopulatedV5Relations(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "populated-v5.db")
 	createSchemaFixture(t, path, 5)

@@ -68,7 +68,7 @@ func TestRUN002SchemaMigrationForcedExitMatrix(t *testing.T) {
 		t.Skip("RUN-002 forced-exit qualification requires Windows amd64")
 	}
 	migrations := loadRUN002Migrations(t)
-	if len(migrations) != 7 {
+	if len(migrations) != 9 {
 		t.Fatalf("RUN002_SUPPORTED_MIGRATION_SET_INVALID: got %d", len(migrations))
 	}
 	for fromVersion := 1; fromVersion < len(migrations); fromVersion++ {

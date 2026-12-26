@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mt-hub8/MindWeaver/v2/internal/assistant"
 	"github.com/mt-hub8/MindWeaver/v2/internal/backup"
 	"github.com/mt-hub8/MindWeaver/v2/internal/blob"
 	"github.com/mt-hub8/MindWeaver/v2/internal/lifecycle"
@@ -189,6 +190,94 @@ func TestFirstRunBrowserUploadSearchCollectionAndRestart(t *testing.T) {
 	}
 }
 
+func TestCollectionRenameAndDeleteHTTP(t *testing.T) {
+	root := t.TempDir()
+	application := startTestApp(t, Options{
+		ConfigPath: filepath.Join(root, "mindweaver.v1.json"), FirstRunVaultRoot: "./vault",
+		WorkerInterval: 10 * time.Second, PDFHelperPath: filepath.Join(root, "missing-pdf-helper"),
+	})
+	client := newHTTPClient(t)
+	session := exchangeApp(t, client, application)
+
+	create := appJSONRequest(t, application, session, "/api/v1/collections", `{"name":"Temporary"}`)
+	create.Header.Set("Idempotency-Key", "collection-product-lifecycle")
+	createdResult := do(t, client, create)
+	var created struct {
+		Collection collectionView `json:"collection"`
+	}
+	if createdResult.StatusCode != http.StatusCreated || json.Unmarshal(createdResult.body, &created) != nil ||
+		created.Collection.ID == "" || created.Collection.MemberCount != 0 {
+		t.Fatalf("create collection status/body = %d %q", createdResult.StatusCode, createdResult.body)
+	}
+	listed := listAllCollectionsHTTP(t, client, application, session, 10)
+	if len(listed) != 1 || listed[0].ID != created.Collection.ID || listed[0].MemberCount != 0 {
+		t.Fatalf("empty collection catalog = %#v", listed)
+	}
+
+	mutation := func(method, body string) httpResult {
+		request := appRequest(t, application, session, method, "/api/v1/collections", strings.NewReader(body))
+		request.Header.Set("Content-Type", "application/json")
+		return do(t, client, request)
+	}
+	staleRename := mutation(http.MethodPut, fmt.Sprintf(
+		`{"collectionId":%q,"name":"Project notes","expectedRevision":%d}`,
+		created.Collection.ID, created.Collection.Revision-1,
+	))
+	if staleRename.StatusCode != http.StatusConflict {
+		t.Fatalf("stale rename status/body = %d %q", staleRename.StatusCode, staleRename.body)
+	}
+	renamedResult := mutation(http.MethodPut, fmt.Sprintf(
+		`{"collectionId":%q,"name":"Project notes","expectedRevision":%d}`,
+		created.Collection.ID, created.Collection.Revision,
+	))
+	var renamed struct {
+		Collection collectionView `json:"collection"`
+		Changed    bool           `json:"changed"`
+	}
+	if renamedResult.StatusCode != http.StatusOK || json.Unmarshal(renamedResult.body, &renamed) != nil ||
+		!renamed.Changed || renamed.Collection.Name != "Project notes" || renamed.Collection.Revision <= created.Collection.Revision {
+		t.Fatalf("rename collection status/body = %d %q", renamedResult.StatusCode, renamedResult.body)
+	}
+	createReplay := appJSONRequest(t, application, session, "/api/v1/collections", `{"name":"Temporary"}`)
+	createReplay.Header.Set("Idempotency-Key", "collection-product-lifecycle")
+	createReplayResult := do(t, client, createReplay)
+	if createReplayResult.StatusCode != http.StatusOK || !bytes.Contains(createReplayResult.body, []byte(`"created":false`)) ||
+		!bytes.Contains(createReplayResult.body, []byte(`"name":"Project notes"`)) {
+		t.Fatalf("create replay after rename status/body = %d %q", createReplayResult.StatusCode, createReplayResult.body)
+	}
+	changedCreate := appJSONRequest(t, application, session, "/api/v1/collections", `{"name":"Project notes"}`)
+	changedCreate.Header.Set("Idempotency-Key", "collection-product-lifecycle")
+	if result := do(t, client, changedCreate); result.StatusCode != http.StatusConflict {
+		t.Fatalf("changed create after rename status/body = %d %q", result.StatusCode, result.body)
+	}
+	staleDelete := mutation(http.MethodDelete, fmt.Sprintf(
+		`{"collectionId":%q,"expectedRevision":%d}`,
+		created.Collection.ID, created.Collection.Revision,
+	))
+	if staleDelete.StatusCode != http.StatusConflict {
+		t.Fatalf("stale delete status/body = %d %q", staleDelete.StatusCode, staleDelete.body)
+	}
+	deletedResult := mutation(http.MethodDelete, fmt.Sprintf(
+		`{"collectionId":%q,"expectedRevision":%d}`,
+		created.Collection.ID, renamed.Collection.Revision,
+	))
+	var deleted struct {
+		CollectionID string `json:"collectionId"`
+		Deleted      bool   `json:"deleted"`
+	}
+	if deletedResult.StatusCode != http.StatusOK || json.Unmarshal(deletedResult.body, &deleted) != nil ||
+		!deleted.Deleted || deleted.CollectionID != created.Collection.ID {
+		t.Fatalf("delete collection status/body = %d %q", deletedResult.StatusCode, deletedResult.body)
+	}
+	replayResult := mutation(http.MethodDelete, fmt.Sprintf(
+		`{"collectionId":%q,"expectedRevision":%d}`,
+		created.Collection.ID, renamed.Collection.Revision,
+	))
+	if replayResult.StatusCode != http.StatusOK || !bytes.Contains(replayResult.body, []byte(`"deleted":false`)) {
+		t.Fatalf("delete replay status/body = %d %q", replayResult.StatusCode, replayResult.body)
+	}
+}
+
 func TestCatalogMembershipLifecycleAndRestartHTTP(t *testing.T) {
 	root := t.TempDir()
 	configPath := filepath.Join(root, "configuration", "mindweaver.v1.json")
@@ -269,12 +358,12 @@ func TestCatalogMembershipLifecycleAndRestartHTTP(t *testing.T) {
 
 	collection := created.Collection
 	collection, changed := mutateMembershipHTTP(t, client, application, session, http.MethodPost, collection.ID, first.ID, collection.Revision, http.StatusOK)
-	if !changed {
-		t.Fatal("first membership did not change collection")
+	if !changed || collection.MemberCount != 1 {
+		t.Fatalf("first membership = changed %t, memberCount %d", changed, collection.MemberCount)
 	}
 	collection, changed = mutateMembershipHTTP(t, client, application, session, http.MethodPost, collection.ID, second.ID, collection.Revision, http.StatusOK)
-	if !changed {
-		t.Fatal("second membership did not change collection")
+	if !changed || collection.MemberCount != 2 {
+		t.Fatalf("second membership = changed %t, memberCount %d", changed, collection.MemberCount)
 	}
 	members := listAllMembersHTTP(t, client, application, session, collection.ID, 1)
 	if len(members) != 2 || !hasDocument(members, first.ID) || !hasDocument(members, second.ID) {
@@ -313,7 +402,7 @@ func TestCatalogMembershipLifecycleAndRestartHTTP(t *testing.T) {
 	}
 	statusResult := do(t, client, appRequest(t, application, session, http.MethodGet,
 		"/api/v1/documents/purge-status?id="+url.QueryEscape(first.ID), nil))
-	if statusResult.StatusCode != http.StatusNotFound || !bytes.Contains(statusResult.body, []byte("没有进行中的清理")) || !bytes.Contains(statusResult.body, []byte("这不是永久删除成功凭据")) {
+	if statusResult.StatusCode != http.StatusNotFound || !bytes.Contains(statusResult.body, []byte("没有进行中的清理")) || !bytes.Contains(statusResult.body, []byte("这不代表永久删除已经成功")) {
 		t.Fatalf("completed purge lookup status/body = %d %q", statusResult.StatusCode, statusResult.body)
 	}
 
@@ -328,7 +417,7 @@ func TestCatalogMembershipLifecycleAndRestartHTTP(t *testing.T) {
 		t.Fatalf("restart document catalog count/content = %d, first=%v, second=%v", len(documents), hasDocument(documents, first.ID), hasDocument(documents, second.ID))
 	}
 	collections := listAllCollectionsHTTP(t, client, application, session, 1)
-	if len(collections) != 1 || collections[0].ID != collection.ID || collections[0].Revision <= collection.Revision {
+	if len(collections) != 1 || collections[0].ID != collection.ID || collections[0].Revision <= collection.Revision || collections[0].MemberCount != 1 {
 		t.Fatalf("restart collection catalog = %#v, pre-purge revision=%d", collections, collection.Revision)
 	}
 	members = listAllMembersHTTP(t, client, application, session, collection.ID, 1)
@@ -867,10 +956,29 @@ func TestLiveBackupCreateSessionCSRFReplayAndNoRecoveryRoutes(t *testing.T) {
 		t.Fatalf("missing CSRF status/body = %d %q", result.StatusCode, result.body)
 	}
 
+	for _, forbidden := range []string{"/api/v1/backups/restore", "/api/v1/backups/verify"} {
+		request := appJSONRequest(t, application, session, forbidden, `{}`)
+		if result := do(t, client, request); result.StatusCode != http.StatusNotFound {
+			t.Fatalf("forbidden live route %s status/body = %d %q", forbidden, result.StatusCode, result.body)
+		}
+	}
+
 	create := appRequest(t, application, session, http.MethodPost, "/api/v1/backups", bytes.NewReader(body))
 	create.Header.Set("Content-Type", "application/json")
 	create.Header.Set("Idempotency-Key", "live-backup-create")
 	created := do(t, client, create)
+	// The runtime advertises live Vault backups only on Windows. An
+	// unsupported server must reject creation without publishing anything.
+	if runtime.GOOS != "windows" {
+		if created.StatusCode != http.StatusBadRequest || !bytes.Contains(created.body, []byte(`"code":"INVALID_ARGUMENT"`)) ||
+			bytes.Contains(created.body, []byte(filepath.Base(destination))) {
+			t.Fatalf("unavailable backup status/body = %d %q", created.StatusCode, created.body)
+		}
+		if _, err := os.Lstat(destination); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("unsupported backup created a destination: %v", err)
+		}
+		return
+	}
 	if created.StatusCode != http.StatusAccepted || bytes.Contains(created.body, []byte(filepath.Base(destination))) {
 		t.Fatalf("create status/body = %d %q", created.StatusCode, created.body)
 	}
@@ -908,13 +1016,6 @@ func TestLiveBackupCreateSessionCSRFReplayAndNoRecoveryRoutes(t *testing.T) {
 	replayed := do(t, client, replay)
 	if replayed.StatusCode != http.StatusAccepted || !bytes.Contains(replayed.body, []byte(accepted.OperationID)) {
 		t.Fatalf("replay status/body = %d %q", replayed.StatusCode, replayed.body)
-	}
-
-	for _, forbidden := range []string{"/api/v1/backups/restore", "/api/v1/backups/verify"} {
-		request := appJSONRequest(t, application, session, forbidden, `{}`)
-		if result := do(t, client, request); result.StatusCode != http.StatusNotFound {
-			t.Fatalf("forbidden live route %s status/body = %d %q", forbidden, result.StatusCode, result.body)
-		}
 	}
 }
 
@@ -1033,7 +1134,7 @@ func (runner *neverReleaseWorkerRunner) GetJob(context.Context, string) (store.J
 }
 
 func TestAppShutdownNeverReleaseFaultsAreBoundedAndKeepLowerResourcesOpen(t *testing.T) {
-	for _, fault := range []string{"backup", "rag", "worker", "server"} {
+	for _, fault := range []string{"backup", "rag", "assistant", "worker", "server"} {
 		t.Run(fault, func(t *testing.T) {
 			root := t.TempDir()
 			entered := make(chan struct{})
@@ -1090,6 +1191,20 @@ func TestAppShutdownNeverReleaseFaultsAreBoundedAndKeepLowerResourcesOpen(t *tes
 				faultRuntime.Start()
 				application.rag = faultRuntime
 				go func() { _, _ = faultRuntime.Ask(context.Background(), rag.AskRequest{}) }()
+			case "assistant":
+				application.assistant.Quiesce()
+				if err := application.assistant.Wait(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := application.database.CreateCollection(t.Context(), "shutdown-scope", "shutdown-scope"); err != nil {
+					t.Fatal(err)
+				}
+				service, err := assistant.New(blockedAssistantPlanner{entered: entered, release: releaseChannel}, application.database, application.database)
+				if err != nil {
+					t.Fatal(err)
+				}
+				application.assistant = service
+				go func() { _, _ = service.Preview(context.Background(), "shutdown-scope", "查找部署方案") }()
 			case "worker":
 				application.worker.Stop()
 				if err := application.worker.Wait(context.Background()); err != nil {
@@ -1161,6 +1276,7 @@ func TestAppShutdownNeverReleaseFaultsAreBoundedAndKeepLowerResourcesOpen(t *tes
 				application.server.Shutdown(cleanupContext),
 				application.backups.Wait(cleanupContext),
 				application.rag.Wait(cleanupContext),
+				application.assistant.Wait(cleanupContext),
 				application.worker.Wait(cleanupContext),
 			); cleanupErr != nil {
 				t.Fatalf("fault cleanup drain: %v", cleanupErr)
@@ -1317,7 +1433,7 @@ func assertEmbeddedShell(t *testing.T, client *http.Client, application *App) {
 	request.Header.Set("Sec-Fetch-Mode", "navigate")
 	request.Header.Set("Sec-Fetch-Dest", "document")
 	result := do(t, client, request)
-	if result.StatusCode != http.StatusOK || !bytes.Contains(result.body, []byte("Mind Weaver")) || bytes.Contains(result.body, []byte("#bootstrap=")) {
+	if result.StatusCode != http.StatusOK || !bytes.Contains(result.body, []byte("MindWeaver")) || bytes.Contains(result.body, []byte("#bootstrap=")) {
 		t.Fatalf("shell status/body = %d %q", result.StatusCode, result.body)
 	}
 	assetPattern := regexp.MustCompile(`(?:href|src)="(/assets/app-[0-9a-f]+\.(?:css|js))"`)

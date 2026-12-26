@@ -105,24 +105,33 @@ func ValidateLocalDirectory(directory *os.File) error {
 	return validateLocalDirectoryHandle(directory)
 }
 
+// PrepareLocalDirectory applies the Vault's location and real-directory
+// requirements to a private data directory without taking the Vault lock.
+func PrepareLocalDirectory(root string) (string, error) {
+	if strings.TrimSpace(root) == "" || strings.ContainsRune(root, '\x00') {
+		return "", fmt.Errorf("%w: root must not be empty", ErrUnsafePath)
+	}
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return "", fmt.Errorf("resolve vault root: %w", err)
+	}
+	absRoot = filepath.Clean(absRoot)
+	if err := validateActiveVaultLocation(absRoot); err != nil {
+		return "", err
+	}
+	if err := ensureRoot(absRoot); err != nil {
+		return "", err
+	}
+	return absRoot, nil
+}
+
 // Open opens one explicit Vault root. The root itself may be created when its
 // parent already exists; missing ancestor chains are rejected. Existing roots,
 // fixed directories, and their ancestors must be real directories rather than
 // symbolic links, junctions, or other reparse points.
 func Open(root string) (*Vault, error) {
-	if strings.TrimSpace(root) == "" || strings.ContainsRune(root, '\x00') {
-		return nil, fmt.Errorf("%w: root must not be empty", ErrUnsafePath)
-	}
-
-	absRoot, err := filepath.Abs(root)
+	absRoot, err := PrepareLocalDirectory(root)
 	if err != nil {
-		return nil, fmt.Errorf("resolve vault root: %w", err)
-	}
-	absRoot = filepath.Clean(absRoot)
-	if err := validateActiveVaultLocation(absRoot); err != nil {
-		return nil, err
-	}
-	if err := ensureRoot(absRoot); err != nil {
 		return nil, err
 	}
 

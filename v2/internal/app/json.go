@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"unicode/utf8"
 )
 
 const (
@@ -17,15 +18,30 @@ const (
 )
 
 func decodeStrictJSON(request *http.Request, destination any) error {
-	if destination == nil || !exactMediaType(request.Header, "application/json") || request.Header.Get("Content-Encoding") != "" {
-		return errors.New("invalid JSON request metadata")
-	}
-	data, err := io.ReadAll(io.LimitReader(request.Body, maxJSONBodyBytes+1))
+	data, err := readJSONBody(request, maxJSONBodyBytes)
 	if err != nil {
 		return err
 	}
-	if int64(len(data)) > maxJSONBodyBytes {
-		return errors.New("JSON request exceeds limit")
+	return decodeJSONValue(data, destination)
+}
+
+func readJSONBody(request *http.Request, limit int64) ([]byte, error) {
+	if !exactMediaType(request.Header, "application/json") || request.Header.Get("Content-Encoding") != "" {
+		return nil, errors.New("invalid JSON request metadata")
+	}
+	data, err := io.ReadAll(io.LimitReader(request.Body, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, errors.New("JSON request exceeds limit")
+	}
+	return data, nil
+}
+
+func decodeJSONValue(data []byte, destination any) error {
+	if !utf8.Valid(data) {
+		return errors.New("JSON request is not valid UTF-8")
 	}
 	if err := rejectDuplicateJSONKeys(data); err != nil {
 		return err

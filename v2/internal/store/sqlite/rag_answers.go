@@ -450,6 +450,7 @@ type ConversationMessage struct {
 	ReconcileAfter        *time.Time
 	Sources               []AnswerSource
 	Citations             []Citation
+	Retrieval             *AnswerRetrieval
 }
 
 type ConversationMessagePage struct {
@@ -534,6 +535,10 @@ func (s *Store) ListConversationMessages(ctx context.Context, conversationID str
 	for index := 0; index < len(candidates) && index < limit; index++ {
 		message := candidates[index]
 		if message.Role == "assistant" {
+			message.Retrieval, err = readAnswerRetrieval(ctx, tx, message.ID)
+			if err != nil {
+				return ConversationMessagePage{}, err
+			}
 			message.Sources, message.Citations, err = readAnswerEvidence(ctx, tx, message.ID)
 			if err != nil {
 				return ConversationMessagePage{}, err
@@ -597,6 +602,10 @@ func historyMessageBytes(message ConversationMessage) int {
 	if message.ScopeCollectionID != nil {
 		total += len(*message.ScopeCollectionID)
 	}
+	if value := message.Retrieval; value != nil {
+		total += len(value.PlanID) + len(value.SearchQuery) + len(value.PlannerProvider) +
+			len(value.PlannerModel) + len(value.PlannerPromptSHA256)
+	}
 	for _, source := range message.Sources {
 		total += len(source.ChunkID) + len(source.DocumentID) + len(source.RevisionID) +
 			len(source.ContentHash) + len(source.DocumentTitle) + len(source.Content)
@@ -613,6 +622,7 @@ type BeginAskParams struct {
 	AnswerMessageID   string
 	Question          string
 	ScopeCollectionID *string
+	Retrieval         *AnswerRetrieval
 }
 
 // AskStart is the durable reservation made before retrieval or provider I/O.
@@ -747,6 +757,9 @@ func (s *Store) BeginAsk(ctx context.Context, params BeginAskParams) (AskStart, 
 			scope, userCreatedAt); err != nil {
 			return fmt.Errorf("insert Ask request: %w", err)
 		}
+		if err := insertAnswerRetrieval(ctx, tx, params.AnswerMessageID, params.Retrieval); err != nil {
+			return err
+		}
 		updated, err := tx.ExecContext(ctx, `
 			UPDATE conversations SET revision = revision + 1, updated_at = max(?, updated_at)
 			WHERE id = ? AND revision = ?
@@ -807,6 +820,7 @@ type Answer struct {
 	ReconcileAfter        time.Time
 	Sources               []AnswerSource
 	Citations             []Citation
+	Retrieval             *AnswerRetrieval
 }
 
 // BindAnswerSources revalidates the results returned by the shared Search
@@ -1149,6 +1163,10 @@ func readAnswer(ctx context.Context, tx *sql.Tx, answerID string) (Answer, error
 		answer.CompletedAt = &value
 	}
 
+	answer.Retrieval, err = readAnswerRetrieval(ctx, tx, answerID)
+	if err != nil {
+		return Answer{}, err
+	}
 	answer.Sources, answer.Citations, err = readAnswerEvidence(ctx, tx, answerID)
 	if err != nil {
 		return Answer{}, err
@@ -1382,7 +1400,10 @@ func validateBeginAsk(params BeginAskParams) error {
 			return err
 		}
 	}
-	return nil
+	if params.Retrieval != nil && params.ScopeCollectionID == nil {
+		return errors.New("sqlite: planned answers require a collection scope")
+	}
+	return validateAnswerRetrieval(params.Retrieval)
 }
 
 func validateAnswerHits(hits []ChunkHit) error {

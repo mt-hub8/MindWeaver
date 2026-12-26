@@ -395,13 +395,23 @@
             "type": "integer"
           },
           "question": {
-            "description": "Exact unpadded Ask input persisted for display. CORE searches the complete value unchanged as one literal continuous source phrase; it does not perform natural-question understanding, token OR, rewriting, or semantic expansion.",
+            "description": "Original question persisted for display and answer generation. Legacy keyword Ask searches the complete value unchanged as one literal continuous source phrase. Planned natural-question answers search retrieval.searchQuery in the confirmed collection instead; question remains the normalized original question. Neither path performs semantic retrieval.",
             "minLength": 1,
             "type": "string"
           },
           "reconcileAfter": {
             "format": "date-time",
             "type": "string"
+          },
+          "retrieval": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AnswerRetrieval"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "scopeCollectionId": {
             "oneOf": [
@@ -443,6 +453,7 @@
           "providerConfigVersion",
           "question",
           "reconcileAfter",
+          "retrieval",
           "scopeCollectionId",
           "sources",
           "status"
@@ -458,6 +469,219 @@
         },
         "required": [
           "answer"
+        ],
+        "type": "object"
+      },
+      "AnswerFromPlanRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "conversationId": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "expectedRevision": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "planId": {
+            "$ref": "#/components/schemas/AssistantPlanIdentifier"
+          },
+          "question": {
+            "description": "Original question; trim leading and trailing Unicode whitespace before validating at least three Unicode code points and at most 1024 UTF-8 bytes. Tabs and newlines are permitted; other control characters are rejected. The byte limit applies after trimming, not to raw JSON string length. Confirmation must match the normalized question bound to its plan.",
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "conversationId",
+          "expectedRevision",
+          "planId",
+          "question"
+        ],
+        "type": "object"
+      },
+      "AnswerPlanPreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "description": "Original question; trim leading and trailing Unicode whitespace before validating at least three Unicode code points and at most 1024 UTF-8 bytes. Tabs and newlines are permitted; other control characters are rejected. The byte limit applies after trimming, not to raw JSON string length. Confirmation must match the normalized question bound to its plan.",
+            "minLength": 3,
+            "type": "string"
+          },
+          "scopeCollectionId": {
+            "$ref": "#/components/schemas/Identifier"
+          }
+        },
+        "required": [
+          "question",
+          "scopeCollectionId"
+        ],
+        "type": "object"
+      },
+      "AnswerPlanPreviewResponse": {
+        "additionalProperties": true,
+        "description": "Question-specific process-local preview. The original-question SHA-256 is bound only in a private bounded cache; it is never returned. Prompt version/hash describe the separate question planner, not the legacy collection-search prompt.",
+        "oneOf": [
+          {
+            "properties": {
+              "action": {
+                "enum": [
+                  "search_collection"
+                ],
+                "type": "string"
+              },
+              "message": {
+                "enum": [
+                  ""
+                ],
+                "type": "string"
+              },
+              "searchQuery": {
+                "maxLength": 1024,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          {
+            "properties": {
+              "action": {
+                "enum": [
+                  "clarify",
+                  "unsupported"
+                ],
+                "type": "string"
+              },
+              "message": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              "searchQuery": {
+                "enum": [
+                  ""
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "properties": {
+          "action": {
+            "enum": [
+              "search_collection",
+              "clarify",
+              "unsupported"
+            ],
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "message": {
+            "description": "Empty for search_collection; a nonempty clarification or unsupported explanation otherwise, at most 1024 UTF-8 encoded bytes.",
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "planId": {
+            "$ref": "#/components/schemas/AssistantPlanIdentifier"
+          },
+          "promptSha256": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "promptVersion": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "ollama",
+              "openai-compatible"
+            ],
+            "type": "string"
+          },
+          "providerConfigVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "scopeCollectionId": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "searchQuery": {
+            "description": "For search_collection, a trimmed literal continuous source phrase appearing verbatim within the normalized original question, with at least three Unicode code points and at most 1024 UTF-8 bytes. Empty for clarify or unsupported. The server fixes the collection and an eight-source upper limit; no semantic expansion is performed.",
+            "maxLength": 1024,
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "expiresAt",
+          "message",
+          "model",
+          "planId",
+          "promptSha256",
+          "promptVersion",
+          "provider",
+          "providerConfigVersion",
+          "scopeCollectionId",
+          "searchQuery"
+        ],
+        "type": "object"
+      },
+      "AnswerRetrieval": {
+        "additionalProperties": true,
+        "description": "Immutable retrieval provenance recorded transactionally when a planned answer is accepted, including pending or refused outcomes. Legacy keyword answers and user messages have null retrieval. This metadata describes how sources were selected, not answer correctness or active LoRA weights.",
+        "properties": {
+          "planId": {
+            "$ref": "#/components/schemas/AssistantPlanIdentifier"
+          },
+          "plannerConfigVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "plannerModel": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "plannerPromptSha256": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "plannerProvider": {
+            "enum": [
+              "ollama",
+              "openai-compatible"
+            ],
+            "type": "string"
+          },
+          "searchQuery": {
+            "description": "Actual normalized literal source phrase, at most 1024 UTF-8 bytes.",
+            "maxLength": 1024,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "planId",
+          "plannerConfigVersion",
+          "plannerModel",
+          "plannerPromptSha256",
+          "plannerProvider",
+          "searchQuery"
         ],
         "type": "object"
       },
@@ -530,6 +754,245 @@
           "conversationId",
           "expectedRevision",
           "question"
+        ],
+        "type": "object"
+      },
+      "AssistantConfigResponse": {
+        "additionalProperties": true,
+        "description": "Active assistant configuration identity, not a connectivity probe. An unconfigured fallback returns provider=ollama, model empty and providerConfigVersion=0; promptVersion and promptSha256 still identify the built-in prompt. No endpoint, file path, credentials or prompt text are exposed.",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "model": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "promptSha256": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "promptVersion": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "ollama",
+              "openai-compatible"
+            ],
+            "type": "string"
+          },
+          "providerConfigVersion": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "configured",
+          "model",
+          "promptSha256",
+          "promptVersion",
+          "provider",
+          "providerConfigVersion"
+        ],
+        "type": "object"
+      },
+      "AssistantExecuteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "planId": {
+            "$ref": "#/components/schemas/AssistantPlanIdentifier"
+          }
+        },
+        "required": [
+          "planId"
+        ],
+        "type": "object"
+      },
+      "AssistantExecuteResponse": {
+        "additionalProperties": true,
+        "properties": {
+          "collectionId": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "planId": {
+            "$ref": "#/components/schemas/AssistantPlanIdentifier"
+          },
+          "searchQuery": {
+            "maxLength": 1024,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "collectionId",
+          "hits",
+          "planId",
+          "searchQuery"
+        ],
+        "type": "object"
+      },
+      "AssistantPlanIdentifier": {
+        "description": "Opaque process-local plan identifier generated from 16 cryptographically random bytes. It expires after five minutes and is not a durable document identifier.",
+        "maxLength": 32,
+        "minLength": 32,
+        "pattern": "^[a-f0-9]{32}$",
+        "type": "string"
+      },
+      "AssistantPreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "collectionId": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "requestText": {
+            "description": "Natural-language request, nonempty after trimming and at most 4096 UTF-8 encoded bytes before trimming. It is trimmed before planning and is not logged or persisted.",
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "collectionId",
+          "requestText"
+        ],
+        "type": "object"
+      },
+      "AssistantPreviewResponse": {
+        "additionalProperties": true,
+        "oneOf": [
+          {
+            "properties": {
+              "action": {
+                "enum": [
+                  "search_collection"
+                ],
+                "type": "string"
+              },
+              "message": {
+                "enum": [
+                  ""
+                ],
+                "type": "string"
+              },
+              "searchQuery": {
+                "maxLength": 1024,
+                "minLength": 3,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          {
+            "properties": {
+              "action": {
+                "enum": [
+                  "clarify",
+                  "unsupported"
+                ],
+                "type": "string"
+              },
+              "message": {
+                "maxLength": 1024,
+                "minLength": 1,
+                "type": "string"
+              },
+              "searchQuery": {
+                "enum": [
+                  ""
+                ],
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "properties": {
+          "action": {
+            "enum": [
+              "search_collection",
+              "clarify",
+              "unsupported"
+            ],
+            "type": "string"
+          },
+          "collectionId": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "message": {
+            "description": "Empty for search_collection; a nonempty clarification or unsupported explanation otherwise, at most 1024 UTF-8 encoded bytes.",
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "planId": {
+            "$ref": "#/components/schemas/AssistantPlanIdentifier"
+          },
+          "promptSha256": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "promptVersion": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "ollama",
+              "openai-compatible"
+            ],
+            "type": "string"
+          },
+          "providerConfigVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "resultLimit": {
+            "maximum": 8,
+            "minimum": 8,
+            "type": "integer"
+          },
+          "searchQuery": {
+            "description": "For search_collection, one trimmed literal continuous source phrase of at least three Unicode code points and at most 1024 UTF-8 encoded bytes; empty for other actions. No OR, segmentation, expansion or semantic retrieval is performed.",
+            "maxLength": 1024,
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "collectionId",
+          "expiresAt",
+          "message",
+          "model",
+          "planId",
+          "promptSha256",
+          "promptVersion",
+          "provider",
+          "providerConfigVersion",
+          "resultLimit",
+          "searchQuery"
         ],
         "type": "object"
       },
@@ -679,6 +1142,11 @@
           "id": {
             "$ref": "#/components/schemas/Identifier"
           },
+          "memberCount": {
+            "description": "Current active document members. Retained relationships to trashed or purge-pending documents are excluded because those documents cannot participate in Search or Ask.",
+            "minimum": 0,
+            "type": "integer"
+          },
           "name": {
             "minLength": 1,
             "type": "string"
@@ -695,6 +1163,7 @@
         "required": [
           "createdAt",
           "id",
+          "memberCount",
           "name",
           "revision",
           "updatedAt"
@@ -728,6 +1197,39 @@
         "required": [
           "collection",
           "created"
+        ],
+        "type": "object"
+      },
+      "CollectionDeleteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "collectionId": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "expectedRevision": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "collectionId",
+          "expectedRevision"
+        ],
+        "type": "object"
+      },
+      "CollectionDeleteResponse": {
+        "additionalProperties": true,
+        "properties": {
+          "collectionId": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "collectionId",
+          "deleted"
         ],
         "type": "object"
       },
@@ -805,6 +1307,29 @@
         ],
         "type": "object"
       },
+      "CollectionRenameRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "collectionId": {
+            "$ref": "#/components/schemas/Identifier"
+          },
+          "expectedRevision": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Trimmed display text bounded to 1024 UTF-8 bytes by the implementation.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "collectionId",
+          "expectedRevision",
+          "name"
+        ],
+        "type": "object"
+      },
       "CollectionsPage": {
         "additionalProperties": true,
         "properties": {
@@ -821,6 +1346,469 @@
         },
         "required": [
           "collections"
+        ],
+        "type": "object"
+      },
+      "ContextAppendRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expectedTurn": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "question": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reply": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "session": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedTurn",
+          "question",
+          "reply",
+          "session"
+        ],
+        "type": "object"
+      },
+      "ContextBundle": {
+        "additionalProperties": true,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ContextEntry"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "lastTurn": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "project": {
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/ContextTurn"
+            },
+            "maxItems": 6,
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries",
+          "lastTurn",
+          "project",
+          "truncated",
+          "turns"
+        ],
+        "type": "object"
+      },
+      "ContextChatRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expectedTurn": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "question": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "session": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedTurn",
+          "question",
+          "session"
+        ],
+        "type": "object"
+      },
+      "ContextChatResult": {
+        "additionalProperties": true,
+        "properties": {
+          "historyCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "recalled": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 12,
+            "type": "array"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "turn": {
+            "$ref": "#/components/schemas/ContextTurn"
+          }
+        },
+        "required": [
+          "historyCount",
+          "recalled",
+          "truncated",
+          "turn"
+        ],
+        "type": "object"
+      },
+      "ContextClearRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expectedTurn": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "session": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedTurn",
+          "session"
+        ],
+        "type": "object"
+      },
+      "ContextDeleteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ContextDeleted": {
+        "additionalProperties": true,
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "ContextEntry": {
+        "additionalProperties": true,
+        "properties": {
+          "kind": {
+            "enum": [
+              "note",
+              "constraint",
+              "decision",
+              "handoff",
+              "source"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "origin": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "revision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "origin",
+          "pinned",
+          "revision",
+          "text",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "ContextHistory": {
+        "additionalProperties": true,
+        "properties": {
+          "next": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/ContextTurn"
+            },
+            "maxItems": 20,
+            "type": "array"
+          }
+        },
+        "required": [
+          "next",
+          "turns"
+        ],
+        "type": "object"
+      },
+      "ContextHistoryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "session": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "session"
+        ],
+        "type": "object"
+      },
+      "ContextList": {
+        "additionalProperties": true,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ContextEntry"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "next": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "project": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "next",
+          "project"
+        ],
+        "type": "object"
+      },
+      "ContextListRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "query": {
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "ContextPageRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "ContextRecallRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "maxChars": {
+            "maximum": 12000,
+            "minimum": 256,
+            "type": "integer"
+          },
+          "query": {
+            "maxLength": 4096,
+            "type": "string"
+          },
+          "session": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "ContextSaveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expectedRevision": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "note",
+              "constraint",
+              "decision",
+              "handoff",
+              "source"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedRevision",
+          "kind",
+          "name",
+          "pinned",
+          "text"
+        ],
+        "type": "object"
+      },
+      "ContextSession": {
+        "additionalProperties": true,
+        "properties": {
+          "count": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "lastTurn": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "lastTurn",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ContextSessions": {
+        "additionalProperties": true,
+        "properties": {
+          "next": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/ContextSession"
+            },
+            "maxItems": 20,
+            "type": "array"
+          }
+        },
+        "required": [
+          "next",
+          "sessions"
+        ],
+        "type": "object"
+      },
+      "ContextTurn": {
+        "additionalProperties": true,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "origin": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reply": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "session": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "origin",
+          "question",
+          "reply",
+          "session"
         ],
         "type": "object"
       },
@@ -1297,6 +2285,9 @@
               "reconcileAfter": {
                 "type": "null"
               },
+              "retrieval": {
+                "type": "null"
+              },
               "role": {
                 "enum": [
                   "user"
@@ -1575,6 +2566,16 @@
               }
             ]
           },
+          "retrieval": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AnswerRetrieval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "role": {
             "enum": [
               "assistant",
@@ -1621,6 +2622,7 @@
           "ordinal",
           "providerConfigVersion",
           "reconcileAfter",
+          "retrieval",
           "role",
           "scopeCollectionId",
           "sources",
@@ -2029,6 +3031,10 @@
       "Runtime": {
         "additionalProperties": true,
         "properties": {
+          "backupAvailable": {
+            "description": "Server capability for live backup creation: true only on a compiled Windows build with a backup runtime. Not a browser OS signal, destination preflight, connectivity probe, or release-qualification result.",
+            "type": "boolean"
+          },
           "configCreated": {
             "type": "boolean"
           },
@@ -2050,6 +3056,7 @@
           }
         },
         "required": [
+          "backupAvailable",
           "configCreated",
           "modelStatus",
           "pdfAvailable",
@@ -2066,6 +3073,10 @@
           },
           "documentId": {
             "$ref": "#/components/schemas/Identifier"
+          },
+          "documentTitle": {
+            "description": "Stored title of the document that owns this active-revision hit. This is source metadata, not model-generated text or a full-document response.",
+            "type": "string"
           },
           "ordinal": {
             "minimum": 0,
@@ -2087,6 +3098,7 @@
         "required": [
           "chunkId",
           "documentId",
+          "documentTitle",
           "ordinal",
           "rank",
           "revisionId",
@@ -2308,6 +3320,361 @@
         "x-mindweaver-session": "required"
       }
     },
+    "/api/v1/assistant/answer-plans": {
+      "post": {
+        "description": "Accepts a normalized natural question with a required scopeCollectionId. The separate question planner proposes search_collection, clarify, or unsupported; a searchQuery must occur verbatim in the normalized question. The model cannot select scope. Preview never searches sources or persists a conversation, question, or answer; the private process-local cache binds only the question SHA-256 with the query, collection and planner identity. No question hash is exposed. Strict JSON bodies accept only question and scopeCollectionId, no query parameters, with a 16 KiB transport body limit. Normalized questions must contain at least three Unicode code points and at most 1024 UTF-8 bytes. Each question-plan service permits at most two active operations, no waiting queue, and 128 retained plans for five minutes. A retry is not deduplicated and may call the planner again. Missing collection returns 404; missing or changed configuration returns 409; invalid model plans or capacity exhaustion return 503. Prompt identity belongs to the question planner and differs from the legacy search assistant prompt. X-Request-Id is application-generated request correlation and contains no question or source content.",
+        "operationId": "previewAnswerPlan",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerPlanPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerPlanPreviewResponse"
+                }
+              }
+            },
+            "description": "Validated question-bound preview; no retrieval or answer has been performed.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Opaque request correlation ID generated by the application. It contains no request text or source content.",
+                "schema": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "Preview a question-bound collection search plan for a grounded answer",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-retry-safety": "A retry may generate a different plan and consumes another bounded process-memory entry; this operation is not idempotent.",
+        "x-mindweaver-session": "required"
+      }
+    },
+    "/api/v1/assistant/answers": {
+      "post": {
+        "description": "Accepts only conversationId, expectedRevision, planId and the original question in a strict JSON body, with Idempotency-Key and CSRF headers and no query parameters. Both preview and confirmation trim question before enforcing three Unicode code points through 1024 UTF-8 bytes. On a first submission the normalized question must match the private plan binding; changing it returns 409. Client-supplied searchQuery or scopeCollectionId is rejected. The service reads durable replay before consulting the temporary plan, then validates it and transactionally reserves the Ask pair with retrieval provenance. Missing or expired unaccepted plans return 404, non-search actions 400, changed configuration 409. For an accepted request, replay survives plan expiry, cache eviction, configuration changes and restart without another retrieval or model invocation. Same-key changes to normalized question, plan, conversation revision or request kind conflict. Retrieval runs once against the current confirmed collection, with at most eight complete source fragments; the answer model receives the original question, not the search phrase. NO_CONTEXT is persisted without an answer-model call. Sources are checked when bound and before publication; source changes prevent publication. Citation validation remains structural, not semantic proof. The existing RAG admission, shutdown cancellation, pending polling and recovery lifecycle applies. Responses contain the existing Answer envelope with nullable retrieval metadata, and X-Request-Id for application request correlation.",
+        "operationId": "answerFromPlan",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerFromPlanRequest"
+              }
+            }
+          },
+          "description": "Strict JSON; unknown, duplicate, mis-cased, or trailing fields are rejected. question is the normalized original question bound to the plan; the server obtains scope and the literal retrieval phrase from that plan.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerEnvelope"
+                }
+              }
+            },
+            "description": "Terminal durable answer, including an idempotent replay.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Opaque request correlation ID generated by the application. It contains no request text or source content.",
+                "schema": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerEnvelope"
+                }
+              }
+            },
+            "description": "Ask pair is durable but provider convergence is pending.",
+            "headers": {
+              "Retry-After": {
+                "description": "Polling delay in seconds.",
+                "schema": {
+                  "enum": [
+                    "1"
+                  ],
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "description": "Opaque request correlation ID generated by the application. It contains no request text or source content.",
+                "schema": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "Confirm one question-bound plan and create or replay its durable answer",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-optimistic-control": "expectedRevision in strict JSON body; ETag and If-Match are unsupported",
+        "x-mindweaver-retry-safety": "Durable Idempotency-Key plus a versioned planned-request hash; replay is resolved before temporary plan validation and never repeats retrieval or generation for an accepted request.",
+        "x-mindweaver-session": "required"
+      }
+    },
+    "/api/v1/assistant/config": {
+      "get": {
+        "description": "Reads the dedicated startup assistant snapshot, or the saved Ollama fallback when no custom assistant configuration was supplied. configured describes configuration availability only; this request does not contact a model service. Clients bind preview plans to provider, model, providerConfigVersion, promptVersion and promptSha256 from this response. The version is provider-specific and can restart at one for a process snapshot. No query parameters are accepted. Existing Ask settings are separate.",
+        "operationId": "getAssistantConfiguration",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantConfigResponse"
+                }
+              }
+            },
+            "description": "Non-secret assistant configuration metadata; all fields are always present."
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "Read assistant configuration identity",
+        "x-mindweaver-csrf": "none",
+        "x-mindweaver-retry-safety": "read-only",
+        "x-mindweaver-session": "required"
+      }
+    },
+    "/api/v1/assistant/execute": {
+      "post": {
+        "description": "Accepts only a planId from preview and executes the retained validated search phrase against its application-bound collection. The client cannot resubmit or change the collection, query, action or result limit. Reads the current corpus, not a preview-time snapshot; membership changes and ingestion can change results. Missing or expired plan returns 404, non-search actions return 400, and changed model configuration returns 409. A bounded original-text snippet near a literal match is returned when possible, with a safe prefix fallback, valid UTF-8 and at most 2048 encoded bytes. Returns at most eight hits with no pagination or synthesized answer. Strict JSON request bodies are bounded to 16 KiB and accept no query parameters. Idempotency-Key is not required or used; retries are not deduplicated. The same two-operation, no-queue bound and application shutdown cancellation apply. A successful response includes X-Request-Id for request correlation; OpenAI-compatible preview forwards that ID to its model service without logging prompt or document contents.",
+        "operationId": "executeAssistant",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantExecuteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantExecuteResponse"
+                }
+              }
+            },
+            "description": "Bounded current collection search hits.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Opaque request correlation ID generated by the application. It contains no request text or source content.",
+                "schema": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "Execute one retained collection-scoped search plan",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-retry-safety": "Read-only; repeating a valid plan reads the current corpus and can return different hits. Plans are process-local and expire five minutes after preview.",
+        "x-mindweaver-session": "required"
+      }
+    },
+    "/api/v1/assistant/preview": {
+      "post": {
+        "description": "Generates and validates a plan using the dedicated startup OpenAI-compatible assistant snapshot, or the saved local Ollama fallback. Preview returns provider, model, providerConfigVersion, promptVersion and promptSha256 from the configuration actually used; clients must compare this identity with GET /api/v1/assistant/config. Configured does not mean the model service has been contacted successfully. The application binds collectionId; the model cannot choose a collection, change resultLimit, or execute a tool. Preview never searches documents or writes corpus data. Strict JSON request bodies are bounded to 16 KiB and accept no query parameters. Idempotency-Key is not required or used; retries are not deduplicated. At most two assistant operations are active, with no waiting queue; up to 128 plans are retained in bounded process-memory for five minutes. Full capacity or unavailable generation returns 503. Missing collection returns 404; absent or changed model configuration returns 409. Plans and natural-language text are not persisted or logged. This fixed plan preview does not implement a general Agent, vector retrieval or autonomous workflow. A successful response includes X-Request-Id for request correlation; OpenAI-compatible preview forwards that ID to its model service without logging prompt or document contents.",
+        "operationId": "previewAssistant",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantPreviewResponse"
+                }
+              }
+            },
+            "description": "Validated process-local plan; no search has been performed.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Opaque request correlation ID generated by the application. It contains no request text or source content.",
+                "schema": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "Preview one collection-scoped read-only search plan",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-retry-safety": "A retry may generate a different plan and consumes another bounded process-memory entry; this operation is not idempotent.",
+        "x-mindweaver-session": "required"
+      }
+    },
     "/api/v1/backups": {
       "post": {
         "description": "Accept one in-process backup Create. The destination is never overwritten and is never returned. The backup package contains plaintext SQLite and blob files and relies on account, media access-control, and disk-encryption policy for confidentiality. An already existing valid backup is reported as needs_attention and is never claimed as a fresh snapshot. Recovery restore and verify operations are intentionally absent from the live API.",
@@ -2470,6 +3837,60 @@
       }
     },
     "/api/v1/collections": {
+      "delete": {
+        "description": "Deletes only the collection and its membership relationships. Documents, their revisions, and their source content remain intact.",
+        "operationId": "deleteCollection",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionDeleteResponse"
+                }
+              }
+            },
+            "description": "Collection deletion result. A missing collection is an idempotent deleted=false result."
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "Delete a collection without deleting documents",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-optimistic-control": "expectedRevision in strict JSON body; ETag and If-Match are unsupported",
+        "x-mindweaver-retry-safety": "revision CAS with deleted=false replay result after prior success",
+        "x-mindweaver-session": "required"
+      },
       "get": {
         "operationId": "listCollections",
         "parameters": [
@@ -2489,7 +3910,7 @@
                 }
               }
             },
-            "description": "Bounded collection page."
+            "description": "Bounded collection page including each collection's current active-document memberCount."
           },
           "400": {
             "$ref": "#/components/responses/Problem400"
@@ -2574,7 +3995,63 @@
         },
         "summary": "Create a collection",
         "x-mindweaver-csrf": "required",
-        "x-mindweaver-retry-safety": "durable Idempotency-Key plus request hash",
+        "x-mindweaver-retry-safety": "durable Idempotency-Key bound to the immutable normalized creation name",
+        "x-mindweaver-session": "required"
+      },
+      "put": {
+        "operationId": "renameCollection",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionRenameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionMutationResponse"
+                }
+              }
+            },
+            "description": "Current collection name and revision, with changed=false for a desired-state replay."
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "Rename a collection",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-optimistic-control": "expectedRevision in strict JSON body; ETag and If-Match are unsupported",
+        "x-mindweaver-retry-safety": "revision CAS with changed=false desired-state replay",
         "x-mindweaver-session": "required"
       }
     },
@@ -2743,6 +4220,481 @@
         "x-mindweaver-csrf": "required",
         "x-mindweaver-optimistic-control": "expectedRevision in strict JSON body; ETag and If-Match are unsupported",
         "x-mindweaver-retry-safety": "revision CAS with changed=false replay result",
+        "x-mindweaver-session": "required"
+      }
+    },
+    "/api/v1/contexts": {
+      "delete": {
+        "operationId": "forgetContext",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextDeleted"
+                }
+              }
+            },
+            "description": "Delete one note by name and current revision"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "Delete one note by name and current revision",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-optimistic-control": "expectedRevision in strict JSON body. ETag and If-Match are unsupported.",
+        "x-mindweaver-retry-safety": "Refresh before retrying a changed or uncertain write. A stale revision or session head cannot replace a newer value.",
+        "x-mindweaver-session": "required"
+      },
+      "put": {
+        "operationId": "saveContext",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextEntry"
+                }
+              }
+            },
+            "description": "Create or replace one named project note at its expected revision"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "Create or replace one named project note at its expected revision",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-optimistic-control": "expectedRevision in strict JSON body. ETag and If-Match are unsupported.",
+        "x-mindweaver-retry-safety": "Refresh before retrying a changed or uncertain write. A stale revision or session head cannot replace a newer value.",
+        "x-mindweaver-session": "required"
+      }
+    },
+    "/api/v1/contexts/chat": {
+      "post": {
+        "operationId": "contextChat",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextChatResult"
+                }
+              }
+            },
+            "description": "Generate a local Ollama reply with context recall and save the complete turn"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "Generate a local Ollama reply with context recall and save the complete turn",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-optimistic-control": "expectedTurn in strict JSON body. ETag and If-Match are unsupported.",
+        "x-mindweaver-retry-safety": "Refresh before retrying a changed or uncertain write. A stale revision or session head cannot replace a newer value.",
+        "x-mindweaver-session": "required"
+      }
+    },
+    "/api/v1/contexts/history": {
+      "post": {
+        "operationId": "contextHistory",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextHistoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextHistory"
+                }
+              }
+            },
+            "description": "Read a chronological page of turns from one session"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "Read a chronological page of turns from one session",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-retry-safety": "Read-only operation on the configured project.",
+        "x-mindweaver-session": "required"
+      }
+    },
+    "/api/v1/contexts/list": {
+      "post": {
+        "operationId": "listContexts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextListRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextList"
+                }
+              }
+            },
+            "description": "List project notes by descending revision with an optional literal filter"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "List project notes by descending revision with an optional literal filter",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-retry-safety": "Read-only operation on the configured project.",
+        "x-mindweaver-session": "required"
+      }
+    },
+    "/api/v1/contexts/recall": {
+      "post": {
+        "operationId": "recallContext",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextRecallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextBundle"
+                }
+              }
+            },
+            "description": "Recall project notes and recent turns within a character budget"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "Recall project notes and recent turns within a character budget",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-retry-safety": "Read-only operation on the configured project.",
+        "x-mindweaver-session": "required"
+      }
+    },
+    "/api/v1/contexts/sessions": {
+      "delete": {
+        "operationId": "clearContextSession",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextClearRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextDeleted"
+                }
+              }
+            },
+            "description": "Delete a conversation at its expected last turn"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "Delete a conversation at its expected last turn",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-optimistic-control": "expectedTurn in strict JSON body. ETag and If-Match are unsupported.",
+        "x-mindweaver-retry-safety": "Refresh before retrying a changed or uncertain write. A stale revision or session head cannot replace a newer value.",
+        "x-mindweaver-session": "required"
+      },
+      "post": {
+        "operationId": "listContextSessions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextSessions"
+                }
+              }
+            },
+            "description": "List named project sessions in recent order"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "List named project sessions in recent order",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-retry-safety": "Read-only operation on the configured project.",
+        "x-mindweaver-session": "required"
+      }
+    },
+    "/api/v1/contexts/turns": {
+      "post": {
+        "operationId": "appendContextTurn",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CSRFToken"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextAppendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextTurn"
+                }
+              }
+            },
+            "description": "Append one complete user and assistant exchange"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Rejected401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Rejected403"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503"
+          }
+        },
+        "summary": "Append one complete user and assistant exchange",
+        "x-mindweaver-csrf": "required",
+        "x-mindweaver-optimistic-control": "expectedTurn in strict JSON body. ETag and If-Match are unsupported.",
+        "x-mindweaver-retry-safety": "Refresh before retrying a changed or uncertain write. A stale revision or session head cannot replace a newer value.",
         "x-mindweaver-session": "required"
       }
     },

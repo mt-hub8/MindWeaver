@@ -5,4 +5,5 @@ __pycache__/
 /mindweaver.exe
 /mindweaver.v1.json
 /vault/
+/contexts/
 *.tmp

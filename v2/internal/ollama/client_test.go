@@ -71,6 +71,78 @@ func TestProbeAndGenerate(t *testing.T) {
 	}
 }
 
+func TestGenerateGroundedOptionsAreIsolatedFromDefaultGenerate(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		call := calls.Add(1)
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		if r.URL.Path != "/api/chat" || r.Method != http.MethodPost || body["stream"] != false || body["model"] != "qwen3:8b" {
+			t.Errorf("wire request: %s %#v", r.URL.Path, body)
+		}
+		if call == 1 {
+			options, ok := body["options"].(map[string]any)
+			if !ok || len(options) != 3 || options["temperature"] != float64(0) || options["seed"] != float64(42) || options["num_predict"] != float64(384) {
+				t.Errorf("grounded options: %#v", body["options"])
+			}
+		} else if _, exists := body["options"]; exists {
+			t.Error("default Generate inherited grounded options")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"message":{"role":"assistant","content":"保持原始正文 [1]。"},"done":true}`)
+	}))
+	defer server.Close()
+	client := newTestClient(t, server.URL, time.Second)
+	if answer, err := client.GenerateGrounded(t.Context(), "完整问题"); err != nil || answer != "保持原始正文 [1]。" {
+		t.Fatalf("grounded=%q %v", answer, err)
+	}
+	if answer, err := client.Generate(t.Context(), "原助手问题"); err != nil || answer != "保持原始正文 [1]。" {
+		t.Fatalf("default=%q %v", answer, err)
+	}
+	if calls.Load() != 2 {
+		t.Fatalf("unexpected generation calls: %d", calls.Load())
+	}
+}
+
+func TestGenerateGroundedDoneReasonAndLegacyCompatibility(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name, extension string
+		wantErr         bool
+	}{
+		{"missing", "", false}, {"stop", `,"done_reason":"stop"`, false},
+		{"null", `,"done_reason":null`, false}, {"length", `,"done_reason":"length"`, true},
+		{"wrong type", `,"done_reason":3`, true}, {"miscased", `,"Done_Reason":"length"`, true},
+		{"duplicate", `,"done_reason":"stop","done_reason":"length"`, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprint(w, `{"message":{"role":"assistant","content":"正文[1]"},"done":true`+test.extension+`}`)
+			}))
+			defer server.Close()
+			client := newTestClient(t, server.URL, time.Second)
+			answer, err := client.GenerateGrounded(t.Context(), "问题")
+			if test.wantErr {
+				if !errors.Is(err, ErrProtocol) || answer != "" {
+					t.Fatalf("invalid grounded response: %q %v", answer, err)
+				}
+			} else if err != nil || answer != "正文[1]" {
+				t.Fatalf("legacy response rejected: %q %v", answer, err)
+			}
+			if test.name == "length" {
+				if answer, err := client.Generate(t.Context(), "旧行为"); err != nil || answer != "正文[1]" {
+					t.Fatalf("default Generate behavior changed: %q %v", answer, err)
+				}
+			}
+		})
+	}
+}
+
 func TestNewRejectsUnsafeOrigins(t *testing.T) {
 	t.Parallel()
 	for _, raw := range []string{

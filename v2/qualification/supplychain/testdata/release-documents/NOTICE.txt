@@ -1,16 +1,16 @@
 MindWeaver third-party notice candidate
-Inventory-SHA256: 2604adbabfce32a285154432334773fea6bdec74e93002461aa6021a9840419a
+Inventory-SHA256: 73448845dc5dc754a743e170c3b16d27db0c6fec9f7426c5a9bcfa6958177885
 Qualification-Version: 0.0.0-qualification.3c7e92a
 Source-Revision: 3c7e92a1848ee7e37e579467428d99f7a7f93e6a
 Source-Module-Tree: git-sha1:e267e3f0c7028b1033a4fa563fee5cc1e20a2aec
-Production-Source-Union-SHA256: 34ccd6e3ab8b15575eef652c16052552b7c14bd067e1ec7c7a62467f655084ff
+Production-Source-Union-SHA256: 2657db940f504ef1de550a6745c609e9fd098723822fe07ec80e7e7b64174b54
 Creation-Input: 2026-08-29T04:33:41Z
 Supply-Chain-Qualification-Blockers: FIXTURE_REGENERATION_NOT_IMPLEMENTED,PROJECT_LICENSE_MISSING,RELEASE_METADATA_MISSING,SOURCE_REVISION_ATTESTATION_MISSING,VULNERABILITY_EVIDENCE_MISSING
 This deterministic file is not a release authorization or legal conclusion.
 
 Artifacts
 - mindweaver-pdf.exe 8453632 bytes SHA256:b9cc03b7c139e9fadde86f2ec9564dbe368d85822bd96ac64385e7aa75827384
-- mindweaver.exe 32862720 bytes SHA256:f2c63996741bf6306b8c48a251464961b78e99f7b42bdf07402253de1e511de2
+- mindweaver.exe 33415680 bytes SHA256:0b2fdf058deb55434ea9042bd58854de01b3c4ee7407127bdd5a667e4493bb4e
 
 Components
 - Go runtime go1.27.0 license:BSD-3-Clause

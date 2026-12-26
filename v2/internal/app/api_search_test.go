@@ -74,6 +74,14 @@ func (*searchTestService) ListCollectionsPage(context.Context, int, *store.Colle
 	panic("unexpected ListCollectionsPage call")
 }
 
+func (*searchTestService) RenameCollectionExpected(context.Context, string, string, int64) (store.Collection, bool, error) {
+	panic("unexpected RenameCollectionExpected call")
+}
+
+func (*searchTestService) DeleteCollectionExpected(context.Context, string, int64) (bool, error) {
+	panic("unexpected DeleteCollectionExpected call")
+}
+
 func (*searchTestService) ListCollectionMembersPage(context.Context, string, int, *store.CollectionMemberCursor) (store.CollectionMemberPage, error) {
 	panic("unexpected ListCollectionMembersPage call")
 }
@@ -270,6 +278,9 @@ func performSearch(t *testing.T, api *API, offset, limit int) recordedSearch {
 
 func assertBoundedSearchHit(t *testing.T, hit searchHitView) {
 	t.Helper()
+	if hit.DocumentTitle != fmt.Sprintf(`资料 "%03d" & <source>`, hit.Ordinal) {
+		t.Fatalf("hit %q lost its document title: %q", hit.ChunkID, hit.DocumentTitle)
+	}
 	if len(hit.Snippet) > maxSnippetBytes || !utf8.ValidString(hit.Snippet) || !hit.SnippetTruncated {
 		t.Fatalf("hit %q snippet bytes/valid/truncated = %d/%v/%v", hit.ChunkID, len(hit.Snippet), utf8.ValidString(hit.Snippet), hit.SnippetTruncated)
 	}
@@ -281,7 +292,8 @@ func controlHeavyHits(count int) []store.ChunkHit {
 	for index := range count {
 		hits = append(hits, store.ChunkHit{
 			ChunkID: fmt.Sprintf("chunk-%03d", index), DocumentID: fmt.Sprintf("document-%03d", index),
-			RevisionID: fmt.Sprintf("revision-%03d", index), Ordinal: index, Content: content, Rank: float64(index),
+			DocumentTitle: fmt.Sprintf(`资料 "%03d" & <source>`, index),
+			RevisionID:    fmt.Sprintf("revision-%03d", index), Ordinal: index, Content: content, Rank: float64(index),
 		})
 	}
 	return hits

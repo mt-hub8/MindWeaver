@@ -60,6 +60,9 @@ func CheckCanonicalConsistency(ctx context.Context, database *sql.DB) error {
 			return fmt.Errorf("%w: %s", ErrCanonicalConsistency, check.name)
 		}
 	}
+	if err := checkCanonicalAnswerRetrieval(ctx, tx); err != nil {
+		return err
+	}
 	if err := checkCanonicalSourceContent(ctx, tx); err != nil {
 		return err
 	}
@@ -160,6 +163,44 @@ const canonicalAnswerEvidenceViolationSQL = `
 		) AS violations
 		LIMIT 1
 	)`
+
+// A collection need not still exist: historical scope is retained even after
+// collection deletion. A planned answer must nevertheless have been scoped,
+// and its provenance must belong to an accepted assistant Ask message.
+const canonicalAnswerRetrievalViolationSQL = `
+	SELECT EXISTS(
+		SELECT 1
+		FROM answer_retrievals AS r
+		LEFT JOIN ask_requests AS a ON a.answer_message_id = r.answer_message_id
+		LEFT JOIN conversation_messages AS m ON m.id = r.answer_message_id
+		WHERE a.answer_message_id IS NULL OR a.scope_collection_id IS NULL
+			OR m.id IS NULL OR m.role <> 'assistant'
+		LIMIT 1
+	)`
+
+func checkCanonicalAnswerRetrieval(ctx context.Context, tx *sql.Tx) error {
+	// Backup verification also qualifies historical images without migrating
+	// or rewriting them. Only migration 008 introduced this optional relation.
+	// Use the ledger, not table existence: a missing table in an 008+ image is
+	// corruption and must fail the query below instead of silently skipping it.
+	var introduced int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 8)
+	`).Scan(&introduced); err != nil {
+		return fmt.Errorf("sqlite: inspect answer retrieval schema version: %w", err)
+	}
+	if introduced == 0 {
+		return nil
+	}
+	var violated int
+	if err := tx.QueryRowContext(ctx, canonicalAnswerRetrievalViolationSQL).Scan(&violated); err != nil {
+		return fmt.Errorf("sqlite: inspect answer retrieval graph: %w", err)
+	}
+	if violated != 0 {
+		return fmt.Errorf("%w: answer retrieval graph", ErrCanonicalConsistency)
+	}
+	return nil
+}
 
 func checkCanonicalSourceContentBounds(ctx context.Context, tx *sql.Tx) error {
 	var violated int

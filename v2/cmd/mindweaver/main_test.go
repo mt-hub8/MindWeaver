@@ -80,6 +80,20 @@ func TestVersionIsRunnable(t *testing.T) {
 	}
 }
 
+func TestServeAssistantConfigurationFlagLoadsBeforeVault(t *testing.T) {
+	root := t.TempDir()
+	configPath := filepath.Join(root, "app.json")
+	privatePath := filepath.Join(root, "private-assistant-config.json")
+	err := run(context.Background(), []string{"serve", "--config", configPath,
+		"--assistant-config", privatePath, "--vault", filepath.Join(root, "vault"), "--no-browser"}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "assistant configuration") || strings.Contains(err.Error(), privatePath) {
+		t.Fatalf("assistant flag was not loaded safely: %v", err)
+	}
+	if _, statErr := os.Stat(configPath); !errors.Is(statErr, os.ErrNotExist) {
+		t.Fatalf("invalid assistant file created main configuration: %v", statErr)
+	}
+}
+
 func TestServeShutdownIsBoundedAndCallsAppOnce(t *testing.T) {
 	t.Run("caller bound", func(t *testing.T) {
 		stub := &shutdownStub{}

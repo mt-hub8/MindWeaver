@@ -393,8 +393,8 @@ func seedRevisionSearchData(t *testing.T, ctx context.Context, store *Store) {
 			{`INSERT INTO chunks(id, document_id, revision_id, ordinal, content, created_at) VALUES (?, ?, ?, ?, ?, ?)`, []any{"chunk-old", "doc-active", "rev-old", 0, "oldterm durable observability", now}},
 			{`INSERT INTO chunks(id, document_id, revision_id, ordinal, content, created_at) VALUES (?, ?, ?, ?, ?, ?)`, []any{"chunk-new", "doc-active", "rev-new", 0, `新知识库 says "quoted" with observability`, now}},
 			{`INSERT INTO chunks(id, document_id, revision_id, ordinal, content, created_at) VALUES (?, ?, ?, ?, ?, ?)`, []any{"chunk-short", "doc-active", "rev-new", 1, "更多知识库", now}},
-			{`INSERT INTO collections VALUES (?, ?, ?, ?)`, []any{"collection-empty", "Empty", now, now}},
-			{`INSERT INTO collections VALUES (?, ?, ?, ?)`, []any{"collection-filled", "Filled", now, now}},
+			{`INSERT INTO collections(id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`, []any{"collection-empty", "Empty", now, now}},
+			{`INSERT INTO collections(id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`, []any{"collection-filled", "Filled", now, now}},
 			{`INSERT INTO collection_documents VALUES (?, ?, ?)`, []any{"collection-filled", "doc-active", now}},
 		}
 		for _, statement := range statements {

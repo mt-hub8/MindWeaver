@@ -66,8 +66,8 @@ type runtimeContract struct {
 
 var artifactContracts = []artifactContract{
 	{
-		name: "mindweaver.exe", size: 32862720,
-		sha256: "f2c63996741bf6306b8c48a251464961b78e99f7b42bdf07402253de1e511de2",
+		name: "mindweaver.exe", size: 33415680,
+		sha256: "0b2fdf058deb55434ea9042bd58854de01b3c4ee7407127bdd5a667e4493bb4e",
 		modules: []string{
 			"github.com/ncruces/go-sqlite3-wasm/v3@v3.2.35304",
 			"github.com/ncruces/go-sqlite3@v0.35.3",

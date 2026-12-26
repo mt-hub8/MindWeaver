@@ -32,6 +32,44 @@ func (stub *runtimeRAGStub) Ask(ctx context.Context, _ rag.AskRequest) (store.An
 	return store.Answer{}, ctx.Err()
 }
 
+func (stub *runtimeRAGStub) AskFromPlan(ctx context.Context, _ rag.PlannedAskRequest, _ rag.AnswerPlanResolver) (store.Answer, error) {
+	return stub.Ask(ctx, rag.AskRequest{})
+}
+
+func TestPlannedAskRuntimeQuiesceWaitsForTerminalWrite(t *testing.T) {
+	stub := &runtimeRAGStub{started: make(chan struct{}), terminalWrite: make(chan struct{}), reconciled: make(chan struct{})}
+	runtime, err := newRAGRuntime(stub, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	askDone := make(chan error, 1)
+	go func() {
+		_, err := runtime.AskFromPlan(context.Background(), rag.PlannedAskRequest{}, nil)
+		askDone <- err
+	}()
+	select {
+	case <-stub.started:
+	case <-time.After(time.Second):
+		t.Fatal("planned Ask was not admitted")
+	}
+	runtime.Quiesce()
+	if _, err := runtime.AskFromPlan(context.Background(), rag.PlannedAskRequest{}, nil); !errors.Is(err, errAskQuiescing) {
+		t.Fatalf("planned Ask admitted after quiesce: %v", err)
+	}
+	short, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	if err := runtime.Wait(short); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("early drain: %v", err)
+	}
+	close(stub.terminalWrite)
+	if err := runtime.Wait(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-askDone; !errors.Is(err, context.Canceled) {
+		t.Fatalf("planned Ask cancellation: %v", err)
+	}
+}
+
 func (stub *runtimeRAGStub) ReconcileExpiredPendingAnswers(ctx context.Context, limit int) (int64, error) {
 	stub.limit.Store(int64(limit))
 	stub.reconcileOnce.Do(func() { close(stub.reconciled) })

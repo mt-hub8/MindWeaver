@@ -503,8 +503,8 @@ func seedRAGDocuments(t *testing.T, database *Store) {
 			{`INSERT INTO documents VALUES (?, ?, ?, ?, ?, ?)`, []any{"document-b", "资料 B", "text/plain", "active", now, now}},
 			{`INSERT INTO document_revisions VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, []any{"revision-b", "document-b", 1, "hash-b", nil, 1, now, now}},
 			{`INSERT INTO chunks(id, document_id, revision_id, ordinal, content, created_at) VALUES (?, ?, ?, ?, ?, ?)`, []any{"chunk-b", "document-b", "revision-b", 0, "共享知识库问题，来自资料 B。", now}},
-			{`INSERT INTO collections VALUES (?, ?, ?, ?)`, []any{"collection-a", "Collection A", now, now}},
-			{`INSERT INTO collections VALUES (?, ?, ?, ?)`, []any{"collection-b", "Collection B", now, now}},
+			{`INSERT INTO collections(id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`, []any{"collection-a", "Collection A", now, now}},
+			{`INSERT INTO collections(id, name, created_at, updated_at) VALUES (?, ?, ?, ?)`, []any{"collection-b", "Collection B", now, now}},
 			{`INSERT INTO collection_documents VALUES (?, ?, ?)`, []any{"collection-a", "document-a", now}},
 			{`INSERT INTO collection_documents VALUES (?, ?, ?)`, []any{"collection-b", "document-b", now}},
 		}

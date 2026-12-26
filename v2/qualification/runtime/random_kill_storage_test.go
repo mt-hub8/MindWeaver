@@ -36,7 +36,7 @@ func assertREL001KillStorage(t *testing.T, runRoot string, frame rel001KillFrame
 		t.Fatal("REL001_KILL_STORAGE_CANONICAL_CONSISTENCY_FAILED")
 	}
 	got := readREL001StorageCounts(t, database)
-	want := rel001StorageCounts{migrations: 7, expectedMigrations: 7}
+	want := rel001StorageCounts{migrations: 9, expectedMigrations: 9}
 	switch frame.mutation {
 	case rel001KillCollection:
 		want.collections = 1
@@ -76,7 +76,7 @@ func readREL001StorageCounts(t *testing.T, database *sql.DB) rel001StorageCounts
 		statement   string
 	}{
 		{&state.migrations, "SELECT count(*) FROM schema_migrations"},
-		{&state.expectedMigrations, "SELECT count(*) FROM schema_migrations WHERE version IN (1, 2, 3, 4, 5, 6, 7)"},
+		{&state.expectedMigrations, "SELECT count(*) FROM schema_migrations WHERE version IN (1, 2, 3, 4, 5, 6, 7, 8, 9)"},
 		{&state.collections, "SELECT count(*) FROM collections"},
 		{&state.collectionDocuments, "SELECT count(*) FROM collection_documents"},
 		{&state.documents, "SELECT count(*) FROM documents"},

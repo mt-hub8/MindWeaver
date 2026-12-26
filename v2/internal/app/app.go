@@ -14,11 +14,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mt-hub8/MindWeaver/v2/internal/assistant"
 	"github.com/mt-hub8/MindWeaver/v2/internal/backup"
 	"github.com/mt-hub8/MindWeaver/v2/internal/blob"
+	"github.com/mt-hub8/MindWeaver/v2/internal/contexts"
 	"github.com/mt-hub8/MindWeaver/v2/internal/ingest"
 	"github.com/mt-hub8/MindWeaver/v2/internal/lifecycle"
 	"github.com/mt-hub8/MindWeaver/v2/internal/localhttp"
+	"github.com/mt-hub8/MindWeaver/v2/internal/ollama"
 	pdfclient "github.com/mt-hub8/MindWeaver/v2/internal/pdfextract/client"
 	"github.com/mt-hub8/MindWeaver/v2/internal/rag"
 	store "github.com/mt-hub8/MindWeaver/v2/internal/store/sqlite"
@@ -46,6 +49,8 @@ type RouteRegistrar func(*localhttp.Router) error
 // always authoritative.
 type Options struct {
 	ConfigPath              string
+	ContextDir              string
+	AssistantConfigPath     string
 	FirstRunVaultRoot       string
 	HTTP                    localhttp.Config
 	ExtraRoutes             []RouteRegistrar
@@ -65,12 +70,15 @@ type StartupEvidence struct {
 
 // App owns every process-lifetime local resource in dependency order.
 type App struct {
-	vault    *vault.Vault
-	database *store.Store
-	server   *localhttp.Server
-	worker   *ingestionWorker
-	rag      *ragRuntime
-	backups  *backupRuntime
+	vault       *vault.Vault
+	contextDB   *store.ContextStore
+	database    *store.Store
+	server      *localhttp.Server
+	worker      *ingestionWorker
+	rag         *ragRuntime
+	backups     *backupRuntime
+	assistant   *assistant.Service
+	answerPlans *assistant.Service
 
 	bootstrap localhttp.BootstrapToken
 	startup   StartupEvidence
@@ -104,6 +112,14 @@ func Start(ctx context.Context, options Options) (*App, error) {
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	var customPlanner *openAIPlanner
+	if options.AssistantConfigPath != "" {
+		var err error
+		customPlanner, err = loadAssistantPlanner(ctx, options.AssistantConfigPath)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if options.ConfigPath == "" {
 		options.ConfigPath = config.DefaultFileName
@@ -239,7 +255,54 @@ func Start(ctx context.Context, options Options) (*App, error) {
 	if err := webui.Register(router); err != nil {
 		return nil, err
 	}
-	api := newAPI(service, lifecycleService, worker, ragRuntime, backupRuntime, evidence, pdfReady)
+	fallbackPlanner := ollamaPlanner{configs: database}
+	var planner assistant.Planner = fallbackPlanner
+	readAssistantConfig := fallbackPlanner.Configuration
+	if customPlanner != nil {
+		planner, readAssistantConfig = customPlanner, customPlanner.Configuration
+	}
+	assistantService, err := assistant.New(planner, service, database)
+	if err != nil {
+		return nil, err
+	}
+	closeAssistantOnError := true
+	var questionPlanner assistant.Planner = ollamaPlanner{configs: database, questionMode: true}
+	if customPlanner != nil {
+		questionPlanner = &openAIPlanner{config: customPlanner.config, prompt: assistant.QuestionPromptPrefix(), identity: assistantConfigView{
+			Configured: true, Provider: "openai-compatible", Model: customPlanner.config.Model, ProviderConfigVersion: 1,
+			PromptVersion: "question-search-sha256-" + assistant.QuestionPromptSHA256(), PromptSHA256: assistant.QuestionPromptSHA256(),
+		}}
+	}
+	answerPlans, err := assistant.NewQuestionService(questionPlanner, service, database)
+	if err != nil {
+		assistantService.Quiesce()
+		return nil, err
+	}
+	defer func() {
+		if closeAssistantOnError {
+			assistantService.Quiesce()
+			answerPlans.Quiesce()
+		}
+	}()
+	if options.ContextDir == "" {
+		options.ContextDir = filepath.Join(filepath.Dir(options.ConfigPath), "contexts")
+	}
+	project, err := store.OpenContextStore(ctx, options.ContextDir)
+	if err != nil {
+		return nil, fmt.Errorf("app: open project contexts: %w", err)
+	}
+	defer func() {
+		if closeDatabaseOnError {
+			_ = project.Close()
+		}
+	}()
+	api := newAPI(service, lifecycleService, worker, ragRuntime, assistantService, backupRuntime, evidence, pdfReady)
+	api.project = contexts.Service{DB: project, Origin: "web", Model: func(ctx context.Context) (ollama.Options, error) {
+		cfg, err := database.GetActiveOllamaConfig(ctx)
+		return ollama.Options{BaseURL: cfg.Endpoint, Model: cfg.Model, Timeout: cfg.Timeout}, err
+	}}
+	api.assistantConfig = readAssistantConfig
+	api.answerPlans = answerPlans
 	if err := api.Register(router); err != nil {
 		return nil, err
 	}
@@ -281,13 +344,17 @@ func Start(ctx context.Context, options Options) (*App, error) {
 	closeVaultOnError = false
 	closeDatabaseOnError = false
 	closeBackupOnError = false
+	closeAssistantOnError = false
 	return &App{
 		vault:         openedVault,
+		contextDB:     project,
 		database:      database,
 		server:        server,
 		worker:        worker,
 		rag:           ragRuntime,
 		backups:       backupRuntime,
+		assistant:     assistantService,
+		answerPlans:   answerPlans,
 		bootstrap:     bootstrap,
 		startup:       evidence,
 		shutdownDone:  make(chan struct{}),
@@ -409,6 +476,10 @@ func (app *App) shutdown() {
 	serverErr := app.server.Quiesce()
 	app.backups.Quiesce()
 	app.rag.Quiesce()
+	app.assistant.Quiesce()
+	if app.answerPlans != nil {
+		app.answerPlans.Quiesce()
+	}
 	app.worker.Quiesce()
 	// Fenced ingestion is durable and startup recovery is authoritative. Cancel
 	// current execution immediately after every admission boundary is quiesced,
@@ -418,8 +489,12 @@ func (app *App) shutdown() {
 	serverErr = errors.Join(serverErr, app.server.Shutdown(drainContext))
 	backupErr := app.backups.Wait(drainContext)
 	ragErr := app.rag.Wait(drainContext)
+	assistantErr := app.assistant.Wait(drainContext)
+	if app.answerPlans != nil {
+		assistantErr = errors.Join(assistantErr, app.answerPlans.Wait(drainContext))
+	}
 	workerErr := app.worker.Wait(drainContext)
-	if errors.Join(serverErr, backupErr, ragErr, workerErr) != nil {
+	if errors.Join(serverErr, backupErr, ragErr, assistantErr, workerErr) != nil {
 		app.shutdownErr = &ShutdownIncompleteError{}
 		return
 	}
@@ -430,7 +505,7 @@ func (app *App) shutdown() {
 		app.shutdownErr = err
 		return
 	}
-	if err := app.database.Close(); err != nil {
+	if err := errors.Join(app.contextDB.Close(), app.database.Close()); err != nil {
 		app.shutdownErr = err
 		return
 	}

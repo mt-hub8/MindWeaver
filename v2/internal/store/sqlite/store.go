@@ -50,6 +50,10 @@ type Store struct {
 // Open opens or creates path, configures every physical connection, and
 // applies all embedded migrations in order.
 func Open(ctx context.Context, path string, options Options) (*Store, error) {
+	return openDatabase(ctx, path, options, (*Store).migrate)
+}
+
+func openDatabase(ctx context.Context, path string, options Options, migrate func(*Store, context.Context) error) (*Store, error) {
 	if ctx == nil {
 		return nil, errors.New("sqlite: nil context")
 	}
@@ -118,7 +122,7 @@ func Open(ctx context.Context, path string, options Options) (*Store, error) {
 	if err := verifyDatabaseFile(absolutePath, databaseFile); err != nil {
 		return nil, closeFailedOpen(db, databaseFile, fmt.Errorf("sqlite: revalidate database file: %w", err))
 	}
-	if err := store.migrate(ctx); err != nil {
+	if err := migrate(store, ctx); err != nil {
 		return nil, closeFailedOpen(db, databaseFile, err)
 	}
 	if err := verifyDatabaseFile(absolutePath, databaseFile); err != nil {

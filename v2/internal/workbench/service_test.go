@@ -133,6 +133,16 @@ func TestUploadRunSearchCollectionsAndReopen(t *testing.T) {
 	if err != nil || len(emptyHits) != 0 {
 		t.Fatalf("empty collection widened search = %#v, err=%v", emptyHits, err)
 	}
+	renamed, changed, err := service.RenameCollectionExpected(ctx, empty.ID, " Archived notes ", empty.Revision)
+	if err != nil || !changed || renamed.Name != "Archived notes" || renamed.Revision <= empty.Revision || renamed.MemberCount != 0 {
+		t.Fatalf("rename collection = %#v, changed=%t, err=%v", renamed, changed, err)
+	}
+	if deleted, err := service.DeleteCollectionExpected(ctx, empty.ID, empty.Revision); !errors.Is(err, store.ErrRevisionConflict) || deleted {
+		t.Fatalf("stale collection delete = deleted=%t err=%v", deleted, err)
+	}
+	if deleted, err := service.DeleteCollectionExpected(ctx, empty.ID, renamed.Revision); err != nil || !deleted {
+		t.Fatalf("delete collection = deleted=%t err=%v", deleted, err)
+	}
 
 	if err := database.Close(); err != nil {
 		t.Fatalf("close database: %v", err)

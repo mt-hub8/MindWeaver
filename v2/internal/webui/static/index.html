@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>MindWeaver · 本地上下文管理</title>
+  <link rel="stylesheet" href="{{.CSS}}">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <section id="startup" class="startup-screen" aria-labelledby="startup-title">
+    <span class="brand-mark" aria-hidden="true">M</span>
+    <h1 id="startup-title">正在打开项目上下文</h1>
+    <p id="startup-detail">正在建立本地会话并检查资料库。</p>
+    <div class="spinner" aria-hidden="true"></div>
+  </section>
+
+  <div id="workspace" class="app-shell" hidden>
+    <aside class="sidebar" aria-label="工作台导航">
+      <a class="brand" href="#main"><span class="brand-mark" aria-hidden="true">M</span><span>MindWeaver<small>本地上下文管理</small></span></a>
+      <nav class="primary-nav" aria-label="主要功能">
+        <button id="context-home" type="button" data-view="contexts" aria-current="page"><span aria-hidden="true">◫</span>项目上下文</button>
+        <button type="button" data-view="find"><span aria-hidden="true">⌕</span>找原文</button>
+        <button type="button" data-view="ask"><span aria-hidden="true">◌</span>基于资料回答</button>
+        <button type="button" data-view="library"><span aria-hidden="true">▤</span>资料库</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="settings-nav" type="button" data-view="settings"><span aria-hidden="true">⚙</span>设置</button>
+        <div id="runtime-badge" class="badge pending" role="status">正在启动</div>
+        <p>资料保存在本机</p>
+      </div>
+    </aside>
+
+    <main id="main" tabindex="-1" class="workspace-main">
+      <header class="workspace-header"><span id="workspace-location">工作台 / 项目上下文</span><button class="secondary compact" type="button" data-view="library" data-focus="title">添加资料</button></header>
+
+      <div data-workspace-view="contexts">
+        <div class="page-heading project-heading">
+          <div><p id="context-project" class="eyebrow">本机项目</p><h1>项目上下文</h1><p>把关键决策和进度留给下一次对话。连接到此项目的工具也能使用这些记忆。</p></div>
+          <button type="button" id="context-add">＋ 新建记忆</button>
+        </div>
+        <div class="context-grid">
+          <section class="panel" aria-labelledby="context-title">
+            <div class="section-head"><h2 id="context-title">长期记忆</h2><button id="context-refresh" type="button" class="quiet">刷新</button></div>
+            <form id="context-filter" class="context-filter">
+              <input type="search" id="context-query" maxlength="4096" placeholder="搜索标题或正文" aria-label="搜索项目记忆" autocomplete="off">
+              <button type="submit" class="secondary">查找</button>
+            </form>
+            <div class="context-links"><button id="context-preview" type="button" class="quiet">预览召回</button><button type="button" class="quiet" data-view="find" data-focus="query">从原文摘录 ↗</button></div>
+            <div id="context-status" class="meta" role="status"></div>
+            <ul id="context-list" class="documents context-list" aria-label="项目记忆"></ul>
+            <button id="context-more" type="button" class="secondary catalog-more" hidden>更多记忆</button>
+          </section>
+          <section class="panel" aria-labelledby="thread-title">
+            <div class="section-head"><h2 id="thread-title">项目对话</h2><button id="thread-refresh" type="button" class="quiet">刷新对话</button></div>
+            <div class="thread-chooser">
+              <select aria-label="切换项目对话" id="thread-select"></select>
+              <button id="thread-new" type="button" class="secondary">新对话</button>
+            </div>
+            <div class="context-links">
+              <button id="thread-more" type="button" class="quiet" hidden>更多会话</button>
+              <button id="turns-more" type="button" class="quiet" hidden>更早的记录</button>
+              <button id="thread-clear" type="button" class="quiet" hidden>清空对话</button>
+            </div>
+            <ol id="thread-log" class="documents" aria-live="polite" aria-label="项目对话记录"></ol>
+            <form id="turn-form">
+              <div class="section-head">
+                <select id="turn-mode" aria-label="对话方式"><option value="model">本机 Ollama</option><option value="manual">手动记录</option></select>
+                <button type="button" class="quiet" data-view="settings" data-focus="ollama-model">模型设置</button>
+              </div>
+              <textarea id="turn-question" aria-label="问题或任务" maxlength="4096" rows="3" required placeholder="输入问题或本次任务"></textarea>
+              <textarea id="turn-reply" aria-label="回答或进度" maxlength="16384" rows="3" hidden placeholder="记录答复、进度或下一步"></textarea>
+              <div class="form-footer"><span class="meta" id="turn-help"></span><button id="turn-submit" type="submit" disabled>发送</button></div>
+            </form>
+            <div id="turn-status" class="status" role="status"></div>
+          </section>
+        </div>
+        <details class="panel context-guide">
+          <summary>在 Codex 中使用本地上下文</summary>
+          <p>让 Codex 通过 MCP 连接同一个上下文目录。在新会话里试试“用 MindWeaver 召回这个项目的约束和交接记录，再继续工作”。</p>
+          <p>客户端只会读写这个项目的记忆和对话。返回的内容可能交给客户端使用的模型。不要保存密钥或凭据。</p>
+          <p>项目上下文以明文保存在独立的 SQLite 文件里。资料库备份只包含 Vault，不包含这些记忆和对话。</p>
+        </details>
+        <dialog id="context-editor" aria-labelledby="context-editor-title">
+          <h2 id="context-editor-title">新建记忆</h2>
+          <form id="entry-form">
+            <label for="entry-name">标题</label><input id="entry-name" required maxlength="100" autocomplete="off" placeholder="例如：部署约束">
+            <label for="entry-kind">类型</label>
+            <select id="entry-kind"><option value="note">笔记</option><option value="constraint">约束</option><option value="decision">决策</option><option value="handoff">交接</option><option value="source">资料摘录</option></select>
+            <label for="entry-text">内容</label><textarea id="entry-text" rows="7" required maxlength="4096" placeholder="写下下一次工作需要知道的事"></textarea>
+            <label class="context-check"><input id="entry-pin" type="checkbox">置顶，召回时优先使用</label>
+            <p class="meta" id="entry-note">保存后，连接此项目的 MCP 客户端可以读取这条记忆。</p>
+            <div id="entry-status" role="status"></div>
+            <div class="form-footer"><button id="entry-cancel" type="button" class="secondary">取消</button><button id="entry-save" type="submit">保存记忆</button></div>
+          </form>
+        </dialog>
+      </div>
+
+      <div data-workspace-view="find" hidden>
+        <div class="page-heading"><p class="eyebrow">先看原文，再形成判断</p><h1>找原文</h1><p>输入资料中确实出现过的词语，直接查看来源片段。</p></div>
+        <section class="panel primary-search" aria-labelledby="search-title">
+          <div class="section-head"><div><h2 id="search-title">查找原文片段</h2><p class="meta">可查全部资料，也可以限定到一个资料集。</p></div></div>
+          <form id="search-form">
+            <label for="search-collection">查找范围</label><select id="search-collection" name="collection"><option value="">全部资料</option></select>
+            <label for="query">原文关键词或连续短语</label><input id="query" name="query" maxlength="1024" required autocomplete="off" placeholder="例如：验收标准">
+            <div class="form-footer"><span class="meta">至少 3 个字符；按连续原文匹配，不会自动拆词或扩写。</span><button type="submit">查找原文</button></div>
+          </form>
+          <div id="search-status" class="status" role="status" aria-live="polite">输入原文中的词语后开始查找。</div>
+          <ol id="search-results" class="results" aria-label="查找到的原文片段" aria-live="polite"></ol>
+          <button id="search-more" class="secondary catalog-more" type="button" hidden>加载更多结果</button>
+        </section>
+
+        <details class="panel helper-fold">
+          <summary><span>不知道准确关键词？</span><span class="meta">让助手先整理搜索词</span></summary>
+          <section aria-labelledby="assistant-title">
+            <div class="section-head"><div><h2 id="assistant-title">帮我整理搜索词</h2><p class="meta">助手只建议一个原文短语；你确认后才会查找。</p></div><button id="assistant-settings-link" class="quiet" type="button" data-view="settings" hidden>连接设置</button></div>
+            <form id="assistant-form">
+              <label for="assistant-collection">资料集</label><select id="assistant-collection" required><option value="">选择资料集</option></select>
+              <label for="assistant-request">你想找什么</label><textarea id="assistant-request" maxlength="4096" rows="3" required placeholder="例如：帮我找一下项目验收标准的资料"></textarea>
+              <div class="form-footer"><span class="meta">此功能需要模型，并且只查找一个非空资料集。</span><button id="assistant-preview" type="submit" disabled>整理搜索词</button></div>
+            </form>
+            <div id="assistant-status" class="status" role="status" aria-live="polite">选择一个资料集后开始。</div>
+            <div id="assistant-plan" class="plan-preview source-content" hidden></div>
+            <button id="assistant-execute" type="button" hidden disabled>查找这个词</button>
+            <ol id="assistant-results" class="results" aria-label="助手查找到的原文片段" aria-live="polite"></ol>
+            <p class="caption">结果始终来自原文，最多显示 8 条。修改需求或资料集后，需要重新整理搜索词。</p>
+          </section>
+        </details>
+      </div>
+
+      <div data-workspace-view="library" hidden>
+        <div class="page-heading"><p class="eyebrow">积累、整理，也随时带走</p><h1>资料库</h1><p>导入文件、整理资料集，查看资料是否已经可以查找。</p></div>
+        <section class="panel" aria-labelledby="upload-title">
+          <div class="section-head"><h2 id="upload-title">添加资料</h2><span class="meta">TXT / Markdown</span></div>
+          <form id="upload-form">
+            <label for="title">资料标题</label><input id="title" name="title" maxlength="1024" required autocomplete="off" placeholder="给资料一个容易辨认的名称">
+            <label for="file">本地文件（最大 4 MiB）</label><input id="file" name="file" type="file" accept=".txt,.md,.markdown,text/plain,text/markdown" required>
+            <div class="form-footer"><span class="meta">导入后，可在“全部资料”中加入当前资料集。</span><button type="submit">导入并建立索引</button></div>
+          </form>
+          <div id="upload-progress" class="status" role="status" aria-live="polite">选择文件后开始导入。</div>
+        </section>
+        <section class="panel" aria-labelledby="collections-title">
+          <div class="section-head"><div><h2 id="collections-title">资料集</h2><p class="meta">资料集只是整理和限定查找范围，不会复制资料。</p></div><button id="refresh-collections" class="quiet" type="button">刷新</button></div>
+          <form id="collection-form" class="inline-form">
+            <div><label for="collection-name">新资料集名称</label><input id="collection-name" maxlength="1024" required autocomplete="off" placeholder="例如：产品设计"></div><button type="submit">创建资料集</button>
+          </form>
+          <ul id="collections" class="documents collection-list" aria-label="资料集" aria-live="polite"></ul>
+          <button id="collections-more" class="secondary catalog-more" type="button" hidden>加载更多资料集</button>
+          <div id="collection-result" class="status" role="status" aria-live="polite">选择资料集后，可以管理其中的资料。</div>
+        </section>
+        <section class="panel" aria-labelledby="members-title">
+          <div class="section-head"><div><h2 id="members-title">当前资料集</h2><p id="active-library-collection" class="scope-label">尚未选择资料集。</p></div></div>
+          <p class="meta">从资料集中移除，不会删除原资料。</p>
+          <ul id="collection-members" class="documents" aria-live="polite"></ul>
+          <button id="members-more" class="secondary catalog-more" type="button" hidden>加载更多资料</button>
+        </section>
+        <section class="panel" aria-labelledby="documents-title">
+          <div class="section-head"><h2 id="documents-title">全部资料</h2><button id="refresh-documents" class="quiet" type="button">刷新</button></div>
+          <ul id="active-documents" class="documents" aria-live="polite"></ul>
+          <details class="maintenance-fold">
+            <summary>回收站</summary>
+            <p class="meta">回收站中的资料不参与查找；恢复后可继续使用。永久清理不可撤销。</p>
+            <ul id="trashed-documents" class="documents" aria-live="polite"></ul>
+          </details>
+          <button id="documents-more" class="secondary catalog-more" type="button" hidden>加载更多资料</button>
+        </section>
+      </div>
+
+      <div data-workspace-view="ask" hidden>
+        <div class="page-heading"><p class="eyebrow">回答有出处，判断仍由你</p><h1>基于资料回答</h1><p>提出主题明确的问题，确认查找范围，再通过引用核对回答。</p></div>
+        <section class="panel" aria-labelledby="conversations-title">
+          <div class="section-head"><h2 id="conversations-title">会话</h2><button id="refresh-conversations" class="quiet" type="button">刷新</button></div>
+          <form id="conversation-form" class="inline-form">
+            <div><label for="conversation-title">新会话名称</label><input id="conversation-title" maxlength="1024" required autocomplete="off" placeholder="例如：项目验收讨论"></div><button type="submit">新建会话</button>
+          </form>
+          <ul id="conversations" class="documents" aria-live="polite"></ul>
+          <button id="conversations-more" class="secondary catalog-more" type="button" hidden>加载更多会话</button>
+        </section>
+        <section class="panel" aria-labelledby="ask-title">
+          <div class="section-head"><h2 id="ask-title">围绕资料问答</h2><button id="refresh-messages" class="quiet" type="button">刷新历史</button></div>
+          <p id="active-conversation" class="scope-label">请先创建或选择会话。</p>
+          <div class="ask-mode-picker"><label for="ask-mode">提问方式</label><select id="ask-mode"><option value="natural" selected>自然问题 · 先确认搜索词</option><option value="keyword">原文关键词 · 直接回答</option></select></div>
+          <p id="ask-hint" class="hint">选择一个资料集，提出主题明确的问题。助手先整理一个搜索词，你确认后才会查找并回答。</p>
+          <form id="ask-form">
+            <label id="ask-question-label" for="ask-question">你想了解什么</label><textarea id="ask-question" maxlength="1024" rows="3" required placeholder="例如：部署方案有哪些操作步骤和验收要求？"></textarea>
+            <label for="ask-collection">回答依据的范围</label><select id="ask-collection"><option value="">选择资料集</option></select>
+            <div class="form-footer"><button class="quiet" type="button" data-view="settings" data-focus="ollama-model">问答模型设置</button><button id="ask-submit" type="submit">查看搜索词</button></div>
+          </form>
+          <div id="ask-plan" class="plan-preview" aria-live="polite" hidden></div>
+          <button id="ask-confirm" type="button" hidden disabled>确认并回答</button>
+          <div id="ask-status" class="status" role="status" aria-live="polite">选择会话后开始。</div>
+          <ol id="messages" class="messages" aria-live="polite"></ol>
+          <button id="messages-more" class="secondary catalog-more" type="button" hidden>加载后续历史</button>
+          <details class="capability-note"><summary>当前能力与引用说明</summary><p>自然问题模式先提取一个连续原文短语，仅查所选资料集，最多使用 8 个片段；原文关键词模式直接用整段输入查找。两种模式都至少 3 个字符、最多 1024 UTF-8 字节；不支持同义语义检索或依赖前文的追问。没有命中时不会调用回答模型。引用可以帮助核对来源，不能代替你判断结论是否成立。</p></details>
+        </section>
+      </div>
+
+      <div data-workspace-view="settings" hidden>
+        <div class="page-heading"><p class="eyebrow">按需连接，安心维护</p><h1>设置</h1><p>管理可选的模型连接、本地备份和运行诊断。</p></div>
+        <section class="panel" aria-labelledby="model-title"><h2 id="model-title">模型连接</h2><p id="model-detail">问答与搜索词助手分别配置；资料导入、资料集管理和原文查找可独立使用。</p></section>
+        <section class="panel" aria-labelledby="assistant-settings-title">
+          <h2 id="assistant-settings-title">查找助手</h2><p class="meta">负责把你的需求整理成搜索短语。</p>
+          <p id="assistant-model" class="status">正在读取助手模型配置。</p>
+          <details class="advanced-settings"><summary>配置方式</summary><p>独立模型服务由应用启动时的配置文件指定，修改后需重启生效。未指定独立服务时，使用下方已保存的 Ollama 配置。</p></details>
+        </section>
+        <section class="panel" aria-labelledby="ollama-title">
+          <div class="section-head"><div><h2 id="ollama-title">问答模型 · Ollama</h2><p class="meta">用于项目多轮对话和基于资料的引用问答。</p></div><button id="probe-ollama" class="secondary" type="button">检查连接</button></div>
+          <form id="ollama-form">
+            <label for="ollama-endpoint">本机服务地址</label><input id="ollama-endpoint" value="http://127.0.0.1:11434" maxlength="2048" required autocomplete="off">
+            <label for="ollama-model">模型名称</label><input id="ollama-model" maxlength="255" required autocomplete="off" placeholder="例如：qwen2.5:1.5b">
+            <details class="advanced-settings"><summary>高级连接设置</summary><label for="ollama-timeout">请求超时（毫秒）</label><input id="ollama-timeout" type="number" min="1" max="60000" step="1" value="60000" required><p class="meta">仅支持本机回环地址；超时为 1–60000 毫秒。</p></details>
+            <button type="submit">保存问答模型配置</button>
+          </form>
+          <div id="ollama-status" class="status" role="status" aria-live="polite">正在读取问答模型配置。</div>
+        </section>
+        <details class="panel maintenance-fold">
+          <summary>备份与恢复</summary>
+          <section aria-labelledby="backup-title">
+            <div class="section-head"><h2 id="backup-title">创建本地备份</h2><button id="backup-cancel" class="secondary" type="button" hidden>取消</button></div>
+            <p id="backup-capability" class="hint">正在检查本机备份能力。</p>
+            <div class="security-warning" role="note"><strong>备份未加密</strong><p>备份包包含明文数据库与资料文件。只保存到由你控制、并有合适磁盘加密和访问权限的介质。</p><p>这里仅备份资料库，项目记忆与项目对话需要单独备份。</p></div>
+            <p class="meta">目标必须是固定本地盘上、已有父目录下尚不存在的绝对路径。恢复与验证在应用启动前进行。</p>
+            <form id="backup-form"><label for="backup-destination">备份目标路径</label><input id="backup-destination" maxlength="4096" required autocomplete="off" spellcheck="false"><button id="backup-submit" type="submit">创建备份</button></form>
+            <div id="backup-status" class="status" role="status" aria-live="polite">尚未创建备份。</div>
+          </section>
+        </details>
+        <details class="panel maintenance-fold">
+          <summary>清理任务</summary>
+          <section aria-labelledby="purges-title">
+            <div class="section-head"><h2 id="purges-title">进行中的永久清理</h2><button id="refresh-purges" class="quiet" type="button">刷新</button></div>
+            <p class="meta">只有明确返回“完整完成”才表示成功；没有进行中的任务不等于资料已经清理完毕。</p>
+            <ul id="purges" class="documents" aria-live="polite"></ul><button id="purges-more" class="secondary catalog-more" type="button" hidden>加载更多清理</button>
+            <div id="purge-status-result" class="status" role="status" aria-live="polite">可从清理项检查最新状态。</div>
+          </section>
+        </details>
+        <details class="panel maintenance-fold diagnostics">
+          <summary>运行诊断</summary>
+          <section aria-labelledby="diagnostics-title"><div class="section-head"><h2 id="diagnostics-title">本地运行状态</h2><button id="refresh-diagnostics" class="quiet" type="button">重新检查</button></div><dl id="diagnostics"></dl></section>
+        </details>
+      </div>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="alert" hidden></div>
+  <details id="toast-details" class="toast-details" hidden><summary>错误详情</summary><pre id="toast-technical"></pre></details>
+  <script src="{{.JS}}" defer></script>
+</body>
+</html>

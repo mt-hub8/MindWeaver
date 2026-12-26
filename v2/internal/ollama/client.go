@@ -79,6 +79,36 @@ type chatMessage struct {
 	Content string `json:"content"`
 }
 
+// Grounded Ask generation is deliberately separate from the default assistant
+// path. An omitted done_reason remains compatible with older Ollama responses.
+type groundedChatResponse struct {
+	chatResponse
+	DoneReason string
+}
+
+func (response *groundedChatResponse) UnmarshalJSON(data []byte) error {
+	if err := rejectKnownFieldAliases(data, "done_reason"); err != nil {
+		return err
+	}
+	if err := json.Unmarshal(data, &response.chatResponse); err != nil {
+		return err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	if raw, exists := fields["done_reason"]; exists {
+		return json.Unmarshal(raw, &response.DoneReason)
+	}
+	return nil
+}
+
+type groundedOptions struct {
+	Temperature float64 `json:"temperature"`
+	Seed        int     `json:"seed"`
+	NumPredict  int     `json:"num_predict"`
+}
+
 func (response *tagsResponse) UnmarshalJSON(data []byte) error {
 	if err := rejectKnownFieldAliases(data, "models"); err != nil {
 		return err
@@ -190,27 +220,67 @@ func (c *Client) Probe(ctx context.Context) ([]string, error) {
 // Generate performs one non-streaming chat request and returns only the model's
 // answer text. Persistence and citation validation belong to the Ask workflow.
 func (c *Client) Generate(ctx context.Context, prompt string) (string, error) {
-	if len(prompt) == 0 || !utf8.ValidString(prompt) {
+	return c.generate(ctx, prompt, false)
+}
+
+// GenerateGrounded is the bounded, reproducible generation policy used only by
+// the persisted Ask workflow. It does not change the saved model configuration.
+func (c *Client) GenerateGrounded(ctx context.Context, prompt string) (string, error) {
+	return c.generate(ctx, prompt, true)
+}
+
+func (c *Client) generate(ctx context.Context, prompt string, grounded bool) (string, error) {
+	return c.sendMessages(ctx, []Message{{Role: "user", Content: prompt}}, grounded, grounded)
+}
+
+type Message struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+// Converse preserves dialogue roles and rejects incomplete generations
+// before they become part of a project's durable history.
+func (c *Client) Converse(ctx context.Context, messages []Message) (string, error) {
+	return c.sendMessages(ctx, messages, false, true)
+}
+
+func (c *Client) sendMessages(ctx context.Context, messages []Message, grounded, rejectTruncation bool) (string, error) {
+	if len(messages) < 1 || len(messages) > 16 {
 		return "", ErrInvalidRequest
 	}
-	if len(prompt) > MaxPromptBytes {
+	total := 0
+	for _, m := range messages {
+		if m.Content == "" || !utf8.ValidString(m.Content) || (m.Role != "user" && m.Role != "assistant" && m.Role != "system") {
+			return "", ErrInvalidRequest
+		}
+		total += len(m.Content)
+	}
+	if total > MaxPromptBytes {
 		return "", ErrRequestTooLarge
 	}
 	request := struct {
-		Model    string `json:"model"`
-		Messages []struct {
-			Role    string `json:"role"`
-			Content string `json:"content"`
-		} `json:"messages"`
-		Stream bool `json:"stream"`
-	}{Model: c.model, Stream: false}
-	request.Messages = append(request.Messages, struct {
-		Role    string `json:"role"`
-		Content string `json:"content"`
-	}{Role: "user", Content: prompt})
+		Model    string           `json:"model"`
+		Messages []Message        `json:"messages"`
+		Stream   bool             `json:"stream"`
+		Options  *groundedOptions `json:"options,omitempty"`
+	}{Model: c.model, Stream: false, Messages: messages}
+	if grounded {
+		request.Options = &groundedOptions{Temperature: 0, Seed: 42, NumPredict: 384}
+	}
 	var response chatResponse
-	if err := c.doJSON(ctx, http.MethodPost, "/api/chat", request, &response); err != nil {
-		return "", err
+	if rejectTruncation {
+		var result groundedChatResponse
+		if err := c.doJSON(ctx, http.MethodPost, "/api/chat", request, &result); err != nil {
+			return "", err
+		}
+		if result.DoneReason == "length" {
+			return "", fmt.Errorf("%w: grounded answer was truncated", ErrProtocol)
+		}
+		response = result.chatResponse
+	} else {
+		if err := c.doJSON(ctx, http.MethodPost, "/api/chat", request, &response); err != nil {
+			return "", err
+		}
 	}
 	if !response.Done || response.Message.Role != "assistant" || strings.TrimSpace(response.Message.Content) == "" {
 		return "", fmt.Errorf("%w: incomplete chat response", ErrProtocol)

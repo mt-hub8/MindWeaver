@@ -255,6 +255,101 @@ func TestConcurrentCollectionMutationsSerializeAtExpectedRevision(t *testing.T) 
 	}
 }
 
+func TestCollectionProductMetadataRenameAndDeleteLifecycle(t *testing.T) {
+	store := newTestStore(t, newFakeClock(testTime))
+	ctx := t.Context()
+	stamp := testTime.UnixMicro()
+	for _, id := range []string{"product-active", "product-restorable"} {
+		if _, err := store.db.ExecContext(ctx, `
+			INSERT INTO documents(id, title, media_type, status, created_at, updated_at)
+			VALUES (?, ?, 'text/plain', 'active', ?, ?)
+		`, id, id, stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	collection, err := store.CreateCollection(ctx, "product-collection", "Project notes")
+	if err != nil || collection.MemberCount != 0 {
+		t.Fatalf("create product collection = %#v, %v", collection, err)
+	}
+	conflicting, err := store.CreateCollection(ctx, "conflicting-collection", "Archive")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, documentID := range []string{"product-active", "product-restorable"} {
+		collection, _, err = store.AddDocumentToCollectionExpected(ctx, collection.ID, documentID, collection.Revision)
+		if err != nil {
+			t.Fatalf("add %s: %v", documentID, err)
+		}
+	}
+	if collection.MemberCount != 2 {
+		t.Fatalf("member count after additions = %d, want 2", collection.MemberCount)
+	}
+	if _, err := store.TrashDocument(ctx, "product-restorable"); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := store.ListCollectionsPage(ctx, 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := make(map[string]int, len(listed.Collections))
+	for _, item := range listed.Collections {
+		counts[item.ID] = item.MemberCount
+	}
+	if counts[collection.ID] != 1 {
+		t.Fatalf("active member count with retained trash edge = %d, want 1", counts[collection.ID])
+	}
+	if _, err := store.RestoreDocument(ctx, "product-restorable"); err != nil {
+		t.Fatal(err)
+	}
+	current, err := store.GetCollection(ctx, collection.ID)
+	if err != nil || current.MemberCount != 2 {
+		t.Fatalf("restored collection = %#v, %v", current, err)
+	}
+	if _, _, err := store.RenameCollectionExpected(ctx, current.ID, "Renamed notes", current.Revision-1); !errors.Is(err, ErrRevisionConflict) {
+		t.Fatalf("stale rename error = %v", err)
+	}
+	renamed, changed, err := store.RenameCollectionExpected(ctx, current.ID, " Renamed notes ", current.Revision)
+	if err != nil || !changed || renamed.Name != "Renamed notes" || renamed.Revision <= current.Revision || renamed.MemberCount != 2 {
+		t.Fatalf("rename = %#v, changed=%t, err=%v", renamed, changed, err)
+	}
+	replay, changed, err := store.RenameCollectionExpected(ctx, current.ID, "Renamed notes", current.Revision)
+	if err != nil || changed || replay != renamed {
+		t.Fatalf("rename replay = %#v, changed=%t, err=%v", replay, changed, err)
+	}
+	creationReplay, created, err := store.CreateCollectionIdempotent(ctx, current.ID, "Project notes")
+	if err != nil || created || creationReplay != renamed {
+		t.Fatalf("creation replay after rename = %#v, created=%t, err=%v", creationReplay, created, err)
+	}
+	if _, _, err := store.CreateCollectionIdempotent(ctx, current.ID, "Renamed notes"); !errors.Is(err, ErrIdempotencyConflict) {
+		t.Fatalf("changed creation request after rename error = %v", err)
+	}
+	if _, _, err := store.RenameCollectionExpected(ctx, current.ID, conflicting.Name, renamed.Revision); !errors.Is(err, ErrCollectionNameConflict) {
+		t.Fatalf("conflicting rename error = %v", err)
+	}
+	if deleted, err := store.DeleteCollectionExpected(ctx, current.ID, current.Revision); !errors.Is(err, ErrRevisionConflict) || deleted {
+		t.Fatalf("stale delete = deleted=%t err=%v", deleted, err)
+	}
+	if deleted, err := store.DeleteCollectionExpected(ctx, current.ID, renamed.Revision); err != nil || !deleted {
+		t.Fatalf("delete collection = deleted=%t err=%v", deleted, err)
+	}
+	if deleted, err := store.DeleteCollectionExpected(ctx, current.ID, renamed.Revision); err != nil || deleted {
+		t.Fatalf("delete replay = deleted=%t err=%v", deleted, err)
+	}
+	if _, err := store.GetCollection(ctx, current.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("deleted collection read error = %v", err)
+	}
+	var documents, memberships int
+	if err := store.db.QueryRowContext(ctx, "SELECT count(*) FROM documents WHERE id IN (?, ?)", "product-active", "product-restorable").Scan(&documents); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.db.QueryRowContext(ctx, "SELECT count(*) FROM collection_documents WHERE collection_id = ?", current.ID).Scan(&memberships); err != nil {
+		t.Fatal(err)
+	}
+	if documents != 2 || memberships != 0 {
+		t.Fatalf("delete collection left documents=%d memberships=%d, want 2/0", documents, memberships)
+	}
+}
+
 func TestCreateDocumentUploadIsAtomicAndIdempotent(t *testing.T) {
 	store := newTestStore(t, newFakeClock(testTime))
 	params := testDocumentUpload("idem-1", "a", "doc-1", "rev-1", "job-1")
