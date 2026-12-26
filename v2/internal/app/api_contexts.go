@@ -41,8 +41,7 @@ func projectRequest[In, Out any](api *API, w http.ResponseWriter, r *http.Reques
 	}
 	out, err := run(r.Context(), in)
 	if err != nil {
-		code, detail := classifyError(err)
-		api.problem(w, r, code, detail)
+		api.serviceError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, out)

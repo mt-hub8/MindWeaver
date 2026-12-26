@@ -9,11 +9,12 @@ import (
 	"embed"
 	"fmt"
 	"html/template"
+	"io/fs"
 
 	"github.com/mt-hub8/MindWeaver/v2/internal/localhttp"
 )
 
-//go:embed static/app.css static/app.js static/workspace.js static/contexts.js
+//go:embed static/app.css static/*.js
 var assets embed.FS
 
 //go:embed static/index.html
@@ -31,20 +32,10 @@ func Register(router *localhttp.Router) error {
 	if err != nil {
 		return fmt.Errorf("webui: read CSS: %w", err)
 	}
-	js, err := assets.ReadFile("static/app.js")
+	js, err := clientScript()
 	if err != nil {
 		return fmt.Errorf("webui: read JavaScript: %w", err)
 	}
-	navigation, err := assets.ReadFile("static/workspace.js")
-	if err != nil {
-		return fmt.Errorf("webui: read navigation: %w", err)
-	}
-	project, err := assets.ReadFile("static/contexts.js")
-	if err != nil {
-		return fmt.Errorf("webui: read contexts: %w", err)
-	}
-	// Ship a single same-origin script without a frontend build dependency.
-	js = bytes.Join([][]byte{navigation, project, js}, []byte("\n"))
 	cssPath := hashedPath("css", css)
 	jsPath := hashedPath("js", js)
 
@@ -62,6 +53,27 @@ func Register(router *localhttp.Router) error {
 		return err
 	}
 	return nil
+}
+
+// Each file declares a factory. Only start the workbench once all the factories
+// are in scope, and keep the bundle private to this page's execution context.
+func clientScript() ([]byte, error) {
+	names, err := fs.Glob(assets, "static/*.js")
+	if err != nil {
+		return nil, err
+	}
+	var script bytes.Buffer
+	script.WriteString("\"use strict\";\n(() => {\n")
+	for _, name := range names {
+		source, err := assets.ReadFile(name)
+		if err != nil {
+			return nil, err
+		}
+		script.Write(source)
+		script.WriteByte('\n')
+	}
+	script.WriteString("createWorkbench().start();\n})();\n")
+	return script.Bytes(), nil
 }
 
 func registerAsset(router *localhttp.Router, routePath, contentType string, body []byte) error {

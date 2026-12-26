@@ -25,6 +25,7 @@ var ErrInvalidContext = errors.New("invalid project context")
 
 const (
 	ContextPageSize   = 20
+	MaxContextName    = 100
 	MaxContextText    = 4096
 	MaxContextReply   = 16384
 	maxContextVersion = 1<<53 - 1
@@ -140,7 +141,7 @@ func ValidContextText(v string, n int) bool {
 }
 
 func ValidContextName(v string) bool {
-	return ValidContextText(v, 100) && strings.TrimSpace(v) == v && strings.IndexFunc(v, unicode.IsControl) < 0
+	return ValidContextText(v, MaxContextName) && strings.TrimSpace(v) == v && strings.IndexFunc(v, unicode.IsControl) < 0
 }
 
 // Replacing a row obtains a new monotonic revision. An old editor cannot

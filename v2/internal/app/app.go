@@ -8,27 +8,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
-	"runtime"
 	"sync"
 	"time"
 
 	"github.com/mt-hub8/MindWeaver/v2/internal/assistant"
-	"github.com/mt-hub8/MindWeaver/v2/internal/backup"
-	"github.com/mt-hub8/MindWeaver/v2/internal/blob"
 	"github.com/mt-hub8/MindWeaver/v2/internal/contexts"
-	"github.com/mt-hub8/MindWeaver/v2/internal/ingest"
-	"github.com/mt-hub8/MindWeaver/v2/internal/lifecycle"
 	"github.com/mt-hub8/MindWeaver/v2/internal/localhttp"
 	"github.com/mt-hub8/MindWeaver/v2/internal/ollama"
-	pdfclient "github.com/mt-hub8/MindWeaver/v2/internal/pdfextract/client"
-	"github.com/mt-hub8/MindWeaver/v2/internal/rag"
 	store "github.com/mt-hub8/MindWeaver/v2/internal/store/sqlite"
 	"github.com/mt-hub8/MindWeaver/v2/internal/vault"
 	"github.com/mt-hub8/MindWeaver/v2/internal/webui"
-	"github.com/mt-hub8/MindWeaver/v2/internal/workbench"
-	"github.com/mt-hub8/MindWeaver/v2/platform/config"
 )
 
 const (
@@ -121,290 +110,71 @@ func Start(ctx context.Context, options Options) (*App, error) {
 			return nil, err
 		}
 	}
-	if options.ConfigPath == "" {
-		options.ConfigPath = config.DefaultFileName
-	}
-	if options.FirstRunVaultRoot == "" {
-		options.FirstRunVaultRoot = "./vault"
-	}
-	if options.WorkerInterval == 0 {
-		options.WorkerInterval = defaultWorkerInterval
-	}
-	if options.WorkerInterval < 10*time.Millisecond || options.WorkerInterval > 10*time.Second {
-		return nil, errors.New("app: worker interval must be between 10ms and 10s")
-	}
-	if options.AnswerReconcileInterval == 0 {
-		options.AnswerReconcileInterval = defaultAnswerReconcileInterval
-	}
-	if options.AnswerReconcileInterval < 10*time.Millisecond || options.AnswerReconcileInterval > 10*time.Minute {
-		return nil, errors.New("app: answer reconciliation interval must be between 10ms and 10m")
-	}
-
-	created, err := ensureConfig(ctx, options.ConfigPath, options.FirstRunVaultRoot)
-	if err != nil {
-		return nil, err
-	}
-	cfg, err := config.Load(ctx, options.ConfigPath)
-	if err != nil {
-		return nil, err
-	}
-	vaultRoot, err := config.ResolveVault(options.ConfigPath, cfg)
-	if err != nil {
+	if err := options.applyDefaults(); err != nil {
 		return nil, err
 	}
 
-	openedVault, err := vault.Open(vaultRoot)
-	if err != nil {
-		return nil, fmt.Errorf("app: open Vault: %w", err)
-	}
-	paths := openedVault.Paths()
-	closeVaultOnError := true
+	app := &App{shutdownDone: make(chan struct{}), shutdownGrace: shutdownGrace}
+	ready := false
 	defer func() {
-		if closeVaultOnError {
-			_ = openedVault.Close()
+		if !ready {
+			app.abortStartup()
 		}
 	}()
 
-	blobs, err := blob.OpenStore(paths.Blobs)
-	if err != nil {
-		return nil, fmt.Errorf("app: open blob store: %w", err)
-	}
-	cleaned, err := blobs.CleanupStaging(ctx, time.Now().UTC())
-	if err != nil {
-		return nil, fmt.Errorf("app: reconcile blob staging: %w", err)
-	}
-
-	database, err := store.Open(ctx, filepath.Join(paths.Data, store.DatabaseFileName), store.Options{})
-	if err != nil {
-		return nil, fmt.Errorf("app: open database: %w", err)
-	}
-	closeDatabaseOnError := true
-	defer func() {
-		if closeDatabaseOnError {
-			_ = database.Close()
-		}
-	}()
-	recovered, err := database.RecoverInterruptedAtStartup(ctx, 0)
-	if err != nil {
-		return nil, fmt.Errorf("app: recover durable jobs: %w", err)
-	}
-	lifecycleService, err := lifecycle.New(database, blobs)
+	blobs, err := app.openVault(ctx, options)
 	if err != nil {
 		return nil, err
 	}
-	swept, err := sweepLifecycleAtStartup(ctx, lifecycleService)
-	if err != nil {
-		return nil, fmt.Errorf("app: reconcile pending blob deletion: %w", err)
-	}
-	ragService, err := rag.New(database)
+	lifecycleService, err := app.reconcile(ctx, blobs, options.AnswerReconcileInterval)
 	if err != nil {
 		return nil, err
 	}
-	reconciledAnswers, err := ragService.ReconcilePendingAnswersOnStartup(ctx)
+	service, err := openWorkbench(ctx, app.database, blobs, options.PDFHelperPath)
 	if err != nil {
-		return nil, fmt.Errorf("app: reconcile pending answers: %w", err)
+		return nil, err
 	}
-	ragRuntime, err := newRAGRuntime(ragService, options.AnswerReconcileInterval)
+	app.worker = newIngestionWorker(service, app.database, options.WorkerInterval, defaultWorkerLease)
+	app.backups, err = openBackups(app.database, blobs, app.vault.Paths().Root)
 	if err != nil {
 		return nil, err
 	}
 
-	service, err := workbench.New(database, blobs)
-	if err != nil {
-		return nil, err
-	}
-	pdfReady := false
-	pdfHelperPath := options.PDFHelperPath
-	if pdfHelperPath == "" {
-		pdfHelperPath = adjacentPDFHelper()
-	}
-	if pdfClient, clientErr := pdfclient.New(pdfHelperPath, 30*time.Second); clientErr == nil && pdfClient.Probe(ctx) == nil {
-		service, err = workbench.NewWithPDF(database, blobs, pdfClient)
-		if err != nil {
-			return nil, err
-		}
-		pdfReady = true
-	}
-	worker := newIngestionWorker(service, database, options.WorkerInterval, defaultWorkerLease)
-	backupCoordinator, err := backup.New(database, blobs, paths.Root)
-	if err != nil {
-		return nil, fmt.Errorf("app: initialize backup coordinator: %w", err)
-	}
-	backupRuntime, err := newBackupRuntime(
-		coordinatorBackupEngine{backupCoordinator},
-		func(source string) (string, error) {
-			return backup.PrepareLiveBackupVerifyScratch(paths.Root, source)
-		},
-	)
-	if err != nil {
-		_ = backupCoordinator.Close()
-		return nil, err
-	}
-	closeBackupOnError := true
-	defer func() {
-		if closeBackupOnError {
-			_ = backupRuntime.Close()
-		}
-	}()
-	evidence := StartupEvidence{
-		ConfigCreated: created, RecoveredJobs: recovered, CleanedStagingFiles: cleaned,
-		SweptBlobCandidates:      swept,
-		ReconciledPendingAnswers: reconciledAnswers,
-	}
 	router := localhttp.NewRouter()
 	if err := webui.Register(router); err != nil {
 		return nil, err
 	}
-	fallbackPlanner := ollamaPlanner{configs: database}
-	var planner assistant.Planner = fallbackPlanner
-	readAssistantConfig := fallbackPlanner.Configuration
-	if customPlanner != nil {
-		planner, readAssistantConfig = customPlanner, customPlanner.Configuration
+	api := &API{
+		service:   service,
+		lifecycle: lifecycleService,
+		worker:    app.worker,
+		rag:       app.rag,
+		backups:   app.backups,
+		startup:   app.startup,
+		pdfReady:  service.SupportsPDF(),
 	}
-	assistantService, err := assistant.New(planner, service, database)
-	if err != nil {
+	if err := app.bindAssistants(api, customPlanner); err != nil {
 		return nil, err
-	}
-	closeAssistantOnError := true
-	var questionPlanner assistant.Planner = ollamaPlanner{configs: database, questionMode: true}
-	if customPlanner != nil {
-		questionPlanner = &openAIPlanner{config: customPlanner.config, prompt: assistant.QuestionPromptPrefix(), identity: assistantConfigView{
-			Configured: true, Provider: "openai-compatible", Model: customPlanner.config.Model, ProviderConfigVersion: 1,
-			PromptVersion: "question-search-sha256-" + assistant.QuestionPromptSHA256(), PromptSHA256: assistant.QuestionPromptSHA256(),
-		}}
-	}
-	answerPlans, err := assistant.NewQuestionService(questionPlanner, service, database)
-	if err != nil {
-		assistantService.Quiesce()
-		return nil, err
-	}
-	defer func() {
-		if closeAssistantOnError {
-			assistantService.Quiesce()
-			answerPlans.Quiesce()
-		}
-	}()
-	if options.ContextDir == "" {
-		options.ContextDir = filepath.Join(filepath.Dir(options.ConfigPath), "contexts")
 	}
 	project, err := store.OpenContextStore(ctx, options.ContextDir)
 	if err != nil {
 		return nil, fmt.Errorf("app: open project contexts: %w", err)
 	}
-	defer func() {
-		if closeDatabaseOnError {
-			_ = project.Close()
-		}
-	}()
-	api := newAPI(service, lifecycleService, worker, ragRuntime, assistantService, backupRuntime, evidence, pdfReady)
+	app.contextDB = project
 	api.project = contexts.Service{DB: project, Origin: "web", Model: func(ctx context.Context) (ollama.Options, error) {
-		cfg, err := database.GetActiveOllamaConfig(ctx)
+		cfg, err := app.database.GetActiveOllamaConfig(ctx)
 		return ollama.Options{BaseURL: cfg.Endpoint, Model: cfg.Model, Timeout: cfg.Timeout}, err
 	}}
-	api.assistantConfig = readAssistantConfig
-	api.answerPlans = answerPlans
 	if err := api.Register(router); err != nil {
 		return nil, err
 	}
-	for index, register := range options.ExtraRoutes {
-		if register == nil {
-			return nil, fmt.Errorf("app: extra route registrar %d is nil", index)
-		}
-		if err := register(router); err != nil {
-			return nil, fmt.Errorf("app: register extra routes %d: %w", index, err)
-		}
+	if err := app.startHTTP(router, options); err != nil {
+		return nil, err
 	}
-
-	httpConfig := options.HTTP
-	if httpConfig.MaxBodyBytes == 0 {
-		httpConfig.MaxBodyBytes = ingest.MaxTextSourceBytes
-	}
-	if httpConfig.RequestTimeout == 0 {
-		httpConfig.RequestTimeout = 2 * time.Minute
-	}
-	if httpConfig.RequestTimeout < 2*time.Minute {
-		return nil, errors.New("app: HTTP request timeout must be at least 120s for durable Ask convergence")
-	}
-	if httpConfig.ReadTimeout == 0 {
-		httpConfig.ReadTimeout = 2 * time.Minute
-	}
-	if httpConfig.WriteTimeout == 0 {
-		httpConfig.WriteTimeout = 2 * time.Minute
-	}
-	if httpConfig.WriteTimeout < 2*time.Minute {
-		return nil, errors.New("app: HTTP write timeout must be at least 120s for durable Ask convergence")
-	}
-	server, bootstrap, err := localhttp.Start(router, httpConfig)
-	if err != nil {
-		return nil, fmt.Errorf("app: start loopback server: %w", err)
-	}
-	worker.Start()
-	ragRuntime.Start()
-
-	closeVaultOnError = false
-	closeDatabaseOnError = false
-	closeBackupOnError = false
-	closeAssistantOnError = false
-	return &App{
-		vault:         openedVault,
-		contextDB:     project,
-		database:      database,
-		server:        server,
-		worker:        worker,
-		rag:           ragRuntime,
-		backups:       backupRuntime,
-		assistant:     assistantService,
-		answerPlans:   answerPlans,
-		bootstrap:     bootstrap,
-		startup:       evidence,
-		shutdownDone:  make(chan struct{}),
-		shutdownGrace: shutdownGrace,
-	}, nil
-}
-
-type lifecycleSweeper interface {
-	Sweep(context.Context, int) (lifecycle.SweepResult, error)
-}
-
-// sweepLifecycleAtStartup drains the durable cleanup queue before any listener
-// or ordinary-work worker becomes reachable. A failed or still-pending batch is
-// a startup failure: accepting new writes would conceal an incomplete purge.
-func sweepLifecycleAtStartup(ctx context.Context, sweeper lifecycleSweeper) (int, error) {
-	if ctx == nil {
-		return 0, errors.New("app: nil startup sweep context")
-	}
-	if sweeper == nil {
-		return 0, errors.New("app: nil startup lifecycle sweeper")
-	}
-	total := 0
-	for {
-		result, err := sweeper.Sweep(ctx, startupSweepBatch)
-		total += result.ProcessedCandidates
-		if err != nil {
-			return total, err
-		}
-		if len(result.PendingBlobIDs) != 0 {
-			return total, errors.New("app: startup lifecycle sweep left pending candidates")
-		}
-		if result.ProcessedCandidates == 0 {
-			return total, nil
-		}
-	}
-}
-
-func adjacentPDFHelper() string {
-	executable, err := os.Executable()
-	if err != nil {
-		return filepath.Join(".", pdfHelperName())
-	}
-	return filepath.Join(filepath.Dir(executable), pdfHelperName())
-}
-
-func pdfHelperName() string {
-	if runtime.GOOS == "windows" {
-		return "mindweaver-pdf.exe"
-	}
-	return "mindweaver-pdf"
+	app.worker.Start()
+	app.rag.Start()
+	ready = true
+	return app, nil
 }
 
 // Origin is the exact loopback origin selected for this process.
@@ -510,23 +280,4 @@ func (app *App) shutdown() {
 		return
 	}
 	app.shutdownErr = app.vault.Close()
-}
-
-func ensureConfig(ctx context.Context, path, firstVault string) (bool, error) {
-	_, err := os.Lstat(path)
-	switch {
-	case err == nil:
-		return false, nil
-	case !errors.Is(err, os.ErrNotExist):
-		return false, fmt.Errorf("app: inspect configuration: %w", err)
-	}
-	if err := config.WriteNew(ctx, path, config.Default(firstVault)); err != nil {
-		// Another simultaneous launcher may have won creation; Load will validate
-		// the complete file. Any other failure remains authoritative.
-		if _, statErr := os.Lstat(path); statErr != nil {
-			return false, err
-		}
-		return false, nil
-	}
-	return true, nil
 }

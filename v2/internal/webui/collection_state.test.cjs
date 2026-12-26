@@ -3,8 +3,7 @@
 // Run with: node --test internal/webui/collection_state.test.cjs (from v2).
 // Exercise the embedded client itself; only DOM/network/startup are replaced.
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const { createTestClient } = require("./client_fixture.cjs");
 const test = require("node:test");
 const vm = require("node:vm");
 
@@ -28,9 +27,6 @@ function element() {
 }
 
 function client() {
-  const source = fs.readFileSync(path.join(__dirname, "static/app.js"), "utf8");
-  const startup = "  bootstrap().catch((error) => {";
-  assert.equal(source.split(startup).length, 2, "one startup hook is required");
   const elements = new Map();
   const context = vm.createContext({
     URLSearchParams,
@@ -42,21 +38,11 @@ function client() {
       createElement: element
     }
   });
-  vm.runInContext(source.replace(startup, `
-  globalThis.client = {
-    activateCollection, addDocumentToCollection, removeDocumentFromCollection,
-    loadCollections, loadMembers,
-    get state() { return { id: activeCollection, revision: activeCollectionRevision,
-      memberCount: collectionMetadata.get(activeCollection)?.memberCount }; },
-    configure(network, toast) { api = network; showToast = toast; }
-  };
-  return;
-${startup}`), context, { filename: "app.js" });
 
-  const ui = context.client;
   const mutations = [];
   const reads = [];
   const toasts = [];
+  const ui = createTestClient(context, (message) => toasts.push(message));
   let deferReads = false;
   ui.configure((url, options = {}) => {
     if (options.method) {
@@ -74,7 +60,7 @@ ${startup}`), context, { filename: "app.js" });
     }
     if (url.startsWith("/api/v1/collections?")) return Promise.resolve({ collections: [] });
     throw new Error(`Unexpected request: ${url}`);
-  }, (message) => toasts.push(message));
+  });
   return { ui, mutations, reads, toasts, elements, deferReads() { deferReads = true; } };
 }
 

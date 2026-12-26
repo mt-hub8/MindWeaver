@@ -80,9 +80,8 @@ func (resolver plannedAnswerResolver) ResolveAnswerPlan(ctx context.Context, id,
 
 func (api *API) answerFromPlan(response http.ResponseWriter, request *http.Request) {
 	request = beginAssistantRequest(response, request)
-	key, ok := singleHeader(request.Header, "Idempotency-Key")
-	if !ok || !validOpaque(key, 256) {
-		api.problem(response, request, transport.CodeInvalidArgument, "请求无法安全提交，请重新操作。")
+	key, ok := api.idempotencyKey(response, request)
+	if !ok {
 		return
 	}
 	var body struct {

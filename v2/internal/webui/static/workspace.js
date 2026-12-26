@@ -1,8 +1,8 @@
 "use strict";
 
 // Navigation changes presentation only. Application requests, selected scopes,
-// pending answers and their invalidation rules remain owned by app.js.
-(() => {
+// pending answers and their invalidation rules stay with the panels.
+function bindWorkspaceNavigation() {
   const labels = { contexts: "项目上下文", find: "找原文", library: "资料库", ask: "基于资料回答", settings: "设置" };
   const panels = Array.from(document.querySelectorAll("[data-workspace-view]"));
   const buttons = Array.from(document.querySelectorAll("[data-view]"));
@@ -25,4 +25,4 @@
       }
     });
   }
-})();
+}

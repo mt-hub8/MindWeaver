@@ -84,34 +84,11 @@ func (s *Service) AskFromPlan(ctx context.Context, request PlannedAskRequest, re
 		validateQuestion(plan.Retrieval.SearchQuery) != nil {
 		return store.Answer{}, ErrInvalidAnswerPlan
 	}
-	userID, err := s.newID(ctx)
-	if err != nil {
-		return store.Answer{}, err
-	}
-	answerID, err := s.newID(ctx)
-	if err != nil {
-		return store.Answer{}, err
-	}
-	started, err := s.database.BeginAsk(ctx, store.BeginAskParams{
+	return s.reserveAndComplete(ctx, AskRequest{
 		ConversationID: request.ConversationID, ExpectedRevision: request.ExpectedRevision,
-		IdempotencyKey: request.IdempotencyKey, RequestHash: requestHash,
-		UserMessageID: userID, AnswerMessageID: answerID, Question: question,
-		ScopeCollectionID: &plan.ScopeCollectionID, Retrieval: &plan.Retrieval,
-	})
-	if err != nil {
-		return store.Answer{}, err
-	}
-	if !started.Created {
-		answer, err := s.database.GetAnswer(ctx, started.AnswerMessageID)
-		if err != nil {
-			return store.Answer{}, err
-		}
-		return replayAnswerResult(answer)
-	}
-	return s.completeReservedAsk(ctx, AskRequest{
-		ConversationID: request.ConversationID, Question: question,
+		IdempotencyKey: request.IdempotencyKey, Question: question,
 		ScopeCollectionID: &plan.ScopeCollectionID,
-	}, started, plan.Retrieval.SearchQuery, true)
+	}, requestHash, &plan.Retrieval)
 }
 
 func (s *Service) lookupPlannedReplay(ctx context.Context, request PlannedAskRequest, requestHash string) (store.Answer, bool, error) {
@@ -121,13 +98,6 @@ func (s *Service) lookupPlannedReplay(ctx context.Context, request PlannedAskReq
 	}
 	answer, err = replayAnswerResult(answer)
 	return answer, true, err
-}
-
-func replayAnswerResult(answer store.Answer) (store.Answer, error) {
-	if answer.Status == store.MessagePending {
-		return answer, ErrAskInProgress
-	}
-	return answer, nil
 }
 
 func plannedAskRequestHash(request PlannedAskRequest) (string, error) {

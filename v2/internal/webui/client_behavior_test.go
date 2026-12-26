@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -21,7 +22,11 @@ func TestClientAsyncBehavior(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	command := exec.CommandContext(ctx, node, "--test", "collection_state.test.cjs", "assistant.test.cjs", "contexts.test.cjs")
+	files, err := filepath.Glob("*.test.cjs")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no client regression scripts found: %v", err)
+	}
+	command := exec.CommandContext(ctx, node, append([]string{"--test"}, files...)...)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("client behavior tests: %v\n%s", err, output)
 	}

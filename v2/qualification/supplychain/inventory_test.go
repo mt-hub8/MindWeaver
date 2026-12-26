@@ -17,6 +17,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/mt-hub8/MindWeaver/v2/qualification/internal/buildpins"
 )
 
 const (
@@ -67,8 +69,8 @@ type runtimeContract struct {
 
 var artifactContracts = []artifactContract{
 	{
-		name: "mindweaver.exe", size: 33415680,
-		sha256: "0b2fdf058deb55434ea9042bd58854de01b3c4ee7407127bdd5a667e4493bb4e",
+		name: "mindweaver.exe", size: buildpins.AppSize,
+		sha256: buildpins.AppSHA256,
 		modules: []string{
 			"github.com/ncruces/go-sqlite3-wasm/v3@v3.2.35304",
 			"github.com/ncruces/go-sqlite3@v0.35.3",
@@ -77,8 +79,8 @@ var artifactContracts = []artifactContract{
 		},
 	},
 	{
-		name: "mindweaver-pdf.exe", size: 8453632,
-		sha256: "b9cc03b7c139e9fadde86f2ec9564dbe368d85822bd96ac64385e7aa75827384",
+		name: "mindweaver-pdf.exe", size: buildpins.PDFSize,
+		sha256: buildpins.PDFSHA256,
 		modules: []string{
 			"github.com/mgilbir/formalis@v0.3.1",
 			"github.com/mgilbir/golittlecms@v0.0.0-20260727161601-f6af7cfe1556",
@@ -725,19 +727,4 @@ func environmentWith(base []string, overrides map[string]string) []string {
 		result = append(result, key+"="+value)
 	}
 	return result
-}
-
-func requireEmptyDirectory(root string) error {
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		return err
-	}
-	if len(entries) != 0 {
-		names := make([]string, 0, len(entries))
-		for _, entry := range entries {
-			names = append(names, entry.Name())
-		}
-		return fmt.Errorf("contains %q", names)
-	}
-	return nil
 }

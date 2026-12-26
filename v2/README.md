@@ -37,6 +37,14 @@ Open the one-use URL from the terminal. The bootstrap credential is exchanged fo
 | Lifecycle and recovery | `internal/lifecycle`, `internal/backup`, `internal/vault` | Purging, crash recovery and publishing backups have separate ownership checks. |
 | API and build evidence | `openapi/v1`, `qualification`, `tests/browser` | Keep contracts, module inventory, artifact checks and executable behavior in sync. |
 
+## How the pieces fit together
+
+`internal/app/app.go` wires the process. Its startup helpers own the order of recovery, service construction and HTTP registration. When a step fails, `abortStartup` releases the resources already acquired. Once the listener and workers are live, `Shutdown` stops admission and waits for in-flight work before closing storage.
+
+`internal/app/api.go` is the route catalog. Each `api_*.go` handler group translates wire data to a service call. Keep request validation in `api_request.go` and error mapping in `api_response.go`. Add a rule shared by HTTP and MCP to `internal/contexts`. `recall.go` owns ranking and character budgets, while `chat.go` handles model calls. SQLite keeps the authoritative revision and session checks.
+
+The browser starts at `internal/webui/static/app.js`. Each sibling script declares a factory or navigation function. Keep mutable state inside its panel and pass cross-panel actions explicitly. Go bundles the scripts into a single hashed resource. Node tests load the same factories and inject controlled network, DOM and clock implementations. Run them alone with `node --test internal/webui/*.test.cjs` in a POSIX shell.
+
 ## Data invariants
 
 - The configuration path anchors relative Vault paths. The first `serve` creates missing configuration. A single process owns a Vault. Multiple MCP processes and the workspace can share a separate project database through WAL. A memory revision guards against stale writes. Updating a note replaces its earlier text.
@@ -81,7 +89,20 @@ Use a controlled local fixed volume and a new destination. Recovery runs as a st
 
 Use `make GO=/absolute/path/to/go test-fast` for a non-default Go binary. Direct Go test invocations with `-trimpath` should set `MW_GO` to that absolute path. On macOS resolve a symlinked temporary directory first, for example with `export TMPDIR=/private/tmp`. Tests start local loopback servers and disposable child processes.
 
-Run the Windows amd64 release checks on a Windows host.
+### When a source manifest changes
+
+A change to compiled code or an embedded asset changes the command source hash, even for a file move. If the change is intentional, run `make refresh-fixtures` with Go 1.27.0 and review `git diff`. The first step cross-builds both Windows executables, inspects their packages, build metadata and symbols, and updates the command hashes and `qualification/internal/buildpins/pins.go`. The second refreshes only the build identities in the reviewed qualification inventory and derives its four documents. Keep dependency changes, route changes and release decisions under separate review.
+
+Run `make verify` afterward. It compares two builds from empty caches and checks the committed results. Normal tests never regenerate the fixtures. The fixture command does not create release attestations or change the existing release blockers.
+
+On a Windows host without Make, the equivalent refresh commands are
+
+```powershell
+go test -count=1 -tags=refreshfixtures -run '^TestRefreshBuildPins$' ./qualification/production
+go test -count=1 -tags=refreshfixtures -run '^TestRefreshSupplyChainFixtures$' ./qualification/supplychain
+```
+
+### Windows amd64 checks
 
 ```powershell
 $go = (Get-Command go).Source

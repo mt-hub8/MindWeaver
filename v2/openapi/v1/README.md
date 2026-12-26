@@ -1,4 +1,4 @@
-# MindWeaver CORE implementation contract
+# MindWeaver HTTP and build contracts
 
 This directory contains the versioned, implementation-bound HTTP and
 production-surface contracts for the local Go workbench.
@@ -8,8 +8,8 @@ production-surface contracts for the local Go workbench.
 fixed transport operations implemented by `internal/localhttp` (bootstrap
 exchange, CSRF refresh, and GET/HEAD health). Static UI assets are intentionally
 outside OpenAPI. There are no path parameters, wildcard routes, SSE endpoints,
-accounts, remote authentication, browser restore endpoints, or LATER
-general Agent/vector protocols.
+accounts, remote authentication, browser restore endpoints, or general
+agent or vector protocols.
 
 The nine `/api/v1/contexts` operations address one configured project. The
 browser binds a session and CSRF token even for read-only POSTs, keeping
@@ -26,8 +26,8 @@ never exposes the Vault or an HTTP listener. Its project database has its
 own application ID and schema version, separate from the Vault migrations
 and table inventory described below.
 
-The Search and legacy `/api/v1/ask` retrieval contract is deliberately literal.
-Search trims its input; legacy Ask requires an unpadded input; both then bind the complete value unchanged as
+Search and `/api/v1/ask` use literal retrieval. Search trims its input and
+keyword Ask requires unpadded input. Both then bind the complete value unchanged as
 one FTS5 trigram continuous phrase. Inputs contain at least three Unicode code
 points and at most 1024 UTF-8 bytes. Two-code-point queries, word segmentation,
 term OR, query rewriting, synonym expansion, semantic search, and general
@@ -97,7 +97,7 @@ proposes one search phrase appearing verbatim inside the original question, or
 returns `clarify`/`unsupported`. Preview does not retrieve sources or persist a
 conversation. The normalized question SHA-256 is retained only in the bounded
 private plan cache and is never exposed. The returned planner prompt identity
-is distinct from the legacy search assistant prompt.
+is distinct from the search assistant prompt.
 
 `/api/v1/assistant/answers` accepts only `conversationId`, `expectedRevision`,
 `planId` and `question`, together with the required `Idempotency-Key`. The server
@@ -117,7 +117,7 @@ does not feed a display snippet back through HTTP or expand the scope. No hits
 produce `NO_CONTEXT` without an answer-model call. The existing source checks,
 immutable citation snapshots, shutdown cancellation, pending polling and recovery
 lifecycle apply. `Answer.retrieval` and `Message.retrieval` are present and nullable:
-legacy keyword answers and user messages remain null; an accepted planned answer
+keyword answers and user messages remain null; an accepted planned answer
 records its search phrase and planner metadata even if pending or later refused.
 No metadata is fabricated for old history. These fields describe retrieval,
 not whether an answer is factually justified or a LoRA adapter improved it.
@@ -203,22 +203,26 @@ storage tables (`config`, `data`, `docsize`, and `idx`). The bundled runtime
 reports those four as `table` and `chunks_fts` as `virtual`; the gate freezes
 that exact shape and runs the FTS external-content integrity check. A missing
 storage table, type drift, or an extra `chunks_fts_content` table fails closed.
-Exact token matching prevents Agent, memory, vector, embedding, rerank,
-evaluation, notification, and reindex surfaces without misclassifying accepted
-document revisions, ingestion jobs, Answer sources/citations, or Ollama calls.
+The forbidden package and identifier segments live in `contract.go`. Matching
+complete tokens keeps these limits separate from the supported project
+context routes and ordinary document processing.
 
-`contract.go` uses only the standard library. It validates bounded UTF-8,
-duplicate-free canonical JSON; rejects unknown fields and unsupported schema
-vocabulary; resolves every local reference; enforces unique bounded
-operationIds and exact methods/paths; and cross-binds session, CSRF,
-idempotency, success, Problem, and transport status metadata to the surface
-manifest. `contract_test.go` then extracts the real app route literal with the
-Go AST, compares the local transport allowlist, derives the Windows command and
-module closure, verifies command source manifests, derives the final declared
-table set across ordered migrations, and inspects the real CLI switches and
-fresh-Vault absence boundary.
+## Maintaining the contract
 
-This is implementation-closure evidence for API-001 and the ARC-002/CUT-001
-negative legacy-surface boundaries. It is not a browser compatibility,
-accessibility, usability, penetration-test, release, or signed-artifact result,
-and by itself must not mark UI or SEC acceptance gates as passed.
+`contract.go` validates the embedded documents. `wire.go` defines their
+types. The validators in `json.go`, `operations.go`, `schemas.go` and
+`surface.go` check canonical encoding, references, operation IDs, session
+requirements, CSRF, idempotency and response shapes.
+
+| Verification | Test file |
+| --- | --- |
+| HTTP method, path and transport registration | `route_surface_test.go` |
+| Command switches and package boundaries | `package_surface_test.go` |
+| Transitive Windows build inputs and module identities | `production_surface_test.go` |
+| Migrations and declared tables | `database_surface_test.go` |
+| Rejection of invalid contract edits | `contract_mutations_test.go` |
+
+Run `go test ./openapi/v1` from the module root after a change. For intentional
+source changes, follow the [manifest refresh steps](../../README.md#when-a-source-manifest-changes).
+These checks cover implementation consistency. Browser and release verification
+run separately.

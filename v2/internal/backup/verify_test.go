@@ -17,21 +17,6 @@ import (
 
 func allowVerifyScratchForTest(*retainedDirectory) error { return nil }
 
-func newVerifyCoordinatorForTest(t *testing.T) *Coordinator {
-	t.Helper()
-	activePath := filepath.Join(t.TempDir(), "active-vault")
-	if err := os.Mkdir(activePath, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	active, err := openRetainedDirectory(activePath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	coordinator := &Coordinator{activeVault: active}
-	t.Cleanup(func() { _ = coordinator.Close() })
-	return coordinator
-}
-
 func TestVerifyProvesBackupWithoutWritingSourceAndCleansScratch(t *testing.T) {
 	fixture := newBackupFixture(t)
 	fixture.addDocument(t, "verify-complete", "read only verification source")

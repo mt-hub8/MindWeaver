@@ -8,7 +8,7 @@ import (
 )
 
 func TestEmbeddedClientRefreshesCSRFAndConsumesBoundedSearchPages(t *testing.T) {
-	javascript, err := assets.ReadFile("static/app.js")
+	javascript, err := clientScript()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestModelConfigurationCopyDistinguishesAskFromAssistant(t *testing.T) {
 	if strings.Contains(index.String(), "使用上方保存的本地模型") {
 		t.Fatal("assistant copy incorrectly requires the legacy Ask model")
 	}
-	javascript, err := assets.ReadFile("static/app.js")
+	javascript, err := clientScript()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestModelConfigurationCopyDistinguishesAskFromAssistant(t *testing.T) {
 
 func TestEmbeddedUIContainsNoInternalIdentifierLabels(t *testing.T) {
 	index := renderTestIndex(t)
-	javascript, err := assets.ReadFile("static/app.js")
+	javascript, err := clientScript()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,11 +190,11 @@ func TestFindPageHasOnePrimaryRetrievalFlow(t *testing.T) {
 
 func TestStaticDOMReferencesRemainValidAfterLegacyRemoval(t *testing.T) {
 	index := renderTestIndex(t)
-	javascript, err := assets.ReadFile("static/app.js")
+	javascript, err := clientScript()
 	if err != nil {
 		t.Fatal(err)
 	}
-	byID := regexp.MustCompile(`byId\("([^"]+)"\)`)
+	byID := regexp.MustCompile(`(?:byId|onClick|el)\("([^"]+)"`)
 	for _, match := range byID.FindAllStringSubmatch(string(javascript), -1) {
 		if !strings.Contains(index, `id="`+match[1]+`"`) {
 			t.Errorf("JavaScript references missing DOM id %q", match[1])
@@ -225,7 +225,7 @@ func TestStaticDOMReferencesRemainValidAfterLegacyRemoval(t *testing.T) {
 
 func TestRemovedLegacyUIHasNoHTMLJSOrCSSHooks(t *testing.T) {
 	index := renderTestIndex(t)
-	javascript, err := assets.ReadFile("static/app.js")
+	javascript, err := clientScript()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,7 +255,7 @@ func renderTestIndex(t *testing.T) string {
 }
 
 func TestEmbeddedClientBindsImmutableMutationAttemptsAndFreezesAskReplay(t *testing.T) {
-	javascript, err := assets.ReadFile("static/app.js")
+	javascript, err := clientScript()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +281,7 @@ func TestEmbeddedClientBindsImmutableMutationAttemptsAndFreezesAskReplay(t *test
 	}
 
 	upload := javascriptSection(t, source,
-		`function updateUploadAttemptAvailability()`, `async function loadSearchPage`)
+		`function updateUploadAttemptAvailability()`, `function renderPurge(`)
 	assertJSContracts(t, "upload", upload, []string{
 		`uploadAttempt = Object.freeze({`,
 		`const attempt = uploadAttempt`,
@@ -335,9 +335,9 @@ func TestEmbeddedClientBindsImmutableMutationAttemptsAndFreezesAskReplay(t *test
 		`const conversation = payload && payload.conversation`, `clearConversationAttempt();`)
 
 	askControls := javascriptSection(t, source,
-		`function askReplayLocked()`, `async function loadOllamaConfiguration`)
+		`function askReplayLocked()`, `function renderConversation(`)
 	ask := javascriptSection(t, source,
-		`async function submitAskAnswer(event)`, `byId("documents-more").addEventListener`)
+		`async function submitAskAnswer(event)`, `byId("ask-form").addEventListener`)
 	assertJSContracts(t, "Ask", ask, []string{
 		`askAttempt = Object.freeze({`,
 		`body: JSON.stringify(requestBody)`,
@@ -435,7 +435,7 @@ func assertJSOrder(t *testing.T, name, section string, contracts ...string) {
 }
 
 func TestEmbeddedClientResumesPendingAnswerPollingAfterConversationSelection(t *testing.T) {
-	javascript, err := assets.ReadFile("static/app.js")
+	javascript, err := clientScript()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -459,7 +459,7 @@ func TestEmbeddedClientResumesPendingAnswerPollingAfterConversationSelection(t *
 }
 
 func TestEmbeddedClientDoesNotClaimSemanticCitationVerification(t *testing.T) {
-	javascript, err := assets.ReadFile("static/app.js")
+	javascript, err := clientScript()
 	if err != nil {
 		t.Fatal(err)
 	}

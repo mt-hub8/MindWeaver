@@ -8,7 +8,7 @@
     "repository": "github.com/mt-hub8/MindWeaver",
     "revision": "3c7e92a1848ee7e37e579467428d99f7a7f93e6a",
     "moduleTree": "git-sha1:e267e3f0c7028b1033a4fa563fee5cc1e20a2aec",
-    "productionSourceUnionSha256": "2657db940f504ef1de550a6745c609e9fd098723822fe07ec80e7e7b64174b54",
+    "productionSourceUnionSha256": "9c25ef153b24cd06beb6417286e384fcc44def6b49335f4887e0b6812c851c6a",
     "attestation": "reviewed qualification input; not independently derived from Git in standalone validation"
   },
   "version": {
@@ -36,8 +36,8 @@
     {
       "name": "mindweaver.exe",
       "mainPackage": "github.com/mt-hub8/MindWeaver/v2/cmd/mindweaver",
-      "size": 33415680,
-      "sha256": "0b2fdf058deb55434ea9042bd58854de01b3c4ee7407127bdd5a667e4493bb4e",
+      "size": 33431040,
+      "sha256": "8c508a66f73068563087da55c647f07153f55c28898f187eda805640b77c7b22",
       "dependencies": [
         "pkg:generic/golang@1.27.0",
         "pkg:golang/github.com/ncruces/go-sqlite3-wasm/v3@v3.2.35304",

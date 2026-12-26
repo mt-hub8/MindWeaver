@@ -48,7 +48,7 @@
         "platform/version"
       ],
       "public": true,
-      "sourceManifestSHA256": "066a0b62bdaa6ffd38f0413ed47a0af194016dea449a8f1226f4776abf45c82e",
+      "sourceManifestSHA256": "589cef530c9fe5ec04ea2eb8757852bc5c61f7c86a0ff712c719d6e59ed4fa89",
       "verbs": [
         "config",
         "help",

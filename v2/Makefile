@@ -15,7 +15,7 @@ export MW_NODE ?= $(shell command -v "$(NODE)")
 # macOS /var and /tmp can be symlinks. The Vault requires real paths.
 export TMPDIR := $(realpath $(if $(TMPDIR),$(TMPDIR),/tmp))
 
-.PHONY: build modules test-fast test test-codex verify verify-standalone
+.PHONY: build modules test-fast test test-codex verify verify-standalone refresh-fixtures
 
 build: modules
 	"$(GO)" build -o .build/ ./cmd/mindweaver ./cmd/mindweaver-pdf
@@ -38,3 +38,8 @@ verify:
 
 verify-standalone:
 	./scripts/verify-standalone.sh
+
+# Recompile the second package after the first has written the new build pins.
+refresh-fixtures: modules
+	"$(GO)" test -count=1 -tags=refreshfixtures -run '^TestRefreshBuildPins$$' ./qualification/production
+	"$(GO)" test -count=1 -tags=refreshfixtures -run '^TestRefreshSupplyChainFixtures$$' ./qualification/supplychain

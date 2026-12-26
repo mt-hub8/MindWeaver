@@ -16,10 +16,11 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/mt-hub8/MindWeaver/v2/qualification/internal/buildpins"
 )
 
 const modulePath = "github.com/mt-hub8/MindWeaver/v2"
-const expectedSourceUnionSHA256 = "2657db940f504ef1de550a6745c609e9fd098723822fe07ec80e7e7b64174b54"
 
 type artifactContract struct {
 	name              string
@@ -89,8 +90,8 @@ var shippedArtifacts = []artifactContract{
 			"github.com/ncruces/julianday@v1.0.0",
 			"golang.org/x/sys@v0.47.0",
 		},
-		sourceSHA256:   "066a0b62bdaa6ffd38f0413ed47a0af194016dea449a8f1226f4776abf45c82e",
-		artifactSHA256: "0b2fdf058deb55434ea9042bd58854de01b3c4ee7407127bdd5a667e4493bb4e",
+		sourceSHA256:   buildpins.AppSourceSHA256,
+		artifactSHA256: buildpins.AppSHA256,
 	},
 	{
 		name:   "mindweaver-pdf.exe",
@@ -127,8 +128,8 @@ var shippedArtifacts = []artifactContract{
 			"github.com/mgilbir/gopenjpeg@v0.0.0-20260727163526-8a139bc479b2",
 			"github.com/mgilbir/pdf0@v0.1.0",
 		},
-		sourceSHA256:   "0bec9ddde1ea8778ffc3c20740ed55080d7ef0b537cfd070a2d563ccc5a087c6",
-		artifactSHA256: "b9cc03b7c139e9fadde86f2ec9564dbe368d85822bd96ac64385e7aa75827384",
+		sourceSHA256:   buildpins.PDFSourceSHA256,
+		artifactSHA256: buildpins.PDFSHA256,
 	},
 }
 
@@ -176,6 +177,7 @@ func TestWindowsAMD64ShippedDualPEClosure(t *testing.T) {
 	reproduction := t.TempDir()
 	cacheRoot := t.TempDir()
 	sources := make(map[string][]sourceEntry, len(shippedArtifacts))
+	manifests := make(map[string]string, len(shippedArtifacts))
 	for _, artifact := range shippedArtifacts {
 		artifact := artifact
 		t.Run(artifact.name, func(t *testing.T) {
@@ -186,19 +188,12 @@ func TestWindowsAMD64ShippedDualPEClosure(t *testing.T) {
 				t.Errorf("source manifest SHA-256 = %s, want %s", digest, artifact.sourceSHA256)
 			}
 			sources[artifact.name] = entries
+			manifests[artifact.name] = digest
 			t.Logf("%s source files=%d sha256=%s", artifact.name, len(entries), digest)
 
 			path := filepath.Join(output, artifact.name)
 			firstEnvironment := environmentWith(environment, "GOCACHE", filepath.Join(cacheRoot, artifact.name+"-first"))
-			runGo(t, goTool, root, firstEnvironment, "build", "-trimpath", "-buildvcs=false", "-o", path, artifact.target)
-			assertPortableExecutable(t, path)
-			information, err := buildinfo.ReadFile(path)
-			if err != nil {
-				t.Fatalf("read buildinfo: %v", err)
-			}
-			assertBuildInfo(t, artifact, information)
-			assertSymbols(t, goTool, environment, path, artifact.requiredSymbols, artifact.forbiddenSymbols)
-			artifactDigest := fileSHA256(t, path)
+			artifactDigest := buildCheckedPE(t, goTool, root, firstEnvironment, artifact, path)
 			if artifactDigest != artifact.artifactSHA256 {
 				t.Errorf("artifact SHA-256 = %s, want %s", artifactDigest, artifact.artifactSHA256)
 			}
@@ -230,11 +225,27 @@ func TestWindowsAMD64ShippedDualPEClosure(t *testing.T) {
 	if strings.Join(gotArtifacts, "\n") != strings.Join(wantArtifacts, "\n") {
 		t.Fatalf("built artifact exact-set:\n got %q\nwant %q", gotArtifacts, wantArtifacts)
 	}
-	unionDigest, unionFiles := sourceUnionDigest(t, sources)
-	if unionDigest != expectedSourceUnionSHA256 {
-		t.Errorf("dual-PE source union SHA-256 = %s, want %s", unionDigest, expectedSourceUnionSHA256)
+	unionDigest, unionFiles := sourceUnionDigest(t, sources, manifests)
+	if unionDigest != buildpins.SourceUnionSHA256 {
+		t.Errorf("dual-PE source union SHA-256 = %s, want %s", unionDigest, buildpins.SourceUnionSHA256)
 	}
 	t.Logf("dual-PE source union files=%d sha256=%s", unionFiles, unionDigest)
+}
+
+func buildCheckedPE(t *testing.T, goTool, root string, environment []string, artifact artifactContract, path string) string {
+	t.Helper()
+	runGo(t, goTool, root, environment, "build", "-trimpath", "-buildvcs=false", "-o", path, artifact.target)
+	assertPortableExecutable(t, path)
+	information, err := buildinfo.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read buildinfo: %v", err)
+	}
+	if information.GoVersion != "go1.27.0" {
+		t.Fatalf("unexpected Go toolchain %s", information.GoVersion)
+	}
+	assertBuildInfo(t, artifact, information)
+	assertSymbols(t, goTool, environment, path, artifact.requiredSymbols, artifact.forbiddenSymbols)
+	return fileSHA256(t, path)
 }
 
 type listedSourcePackage struct {
@@ -395,7 +406,7 @@ func readBoundedSource(t *testing.T, root, filename, relative string) []byte {
 	return contents
 }
 
-func sourceUnionDigest(t *testing.T, commands map[string][]sourceEntry) (string, int) {
+func sourceUnionDigest(t *testing.T, commands map[string][]sourceEntry, manifests map[string]string) (string, int) {
 	t.Helper()
 	union := make(map[string]sourceEntry)
 	for command, entries := range commands {
@@ -416,7 +427,7 @@ func sourceUnionDigest(t *testing.T, commands map[string][]sourceEntry) (string,
 	manifest.WriteString("mindweaver.dual-pe-source-union.v1\n")
 	manifest.WriteString("target\twindows\tamd64\tcgo=0\n")
 	for _, artifact := range shippedArtifacts {
-		fmt.Fprintf(&manifest, "command\t%s\t%s\n", artifact.name, artifact.sourceSHA256)
+		fmt.Fprintf(&manifest, "command\t%s\t%s\n", artifact.name, manifests[artifact.name])
 	}
 	for _, entry := range entries {
 		fmt.Fprintf(&manifest, "file\t%s\t%s\t%s\t%d\t%s\n",
