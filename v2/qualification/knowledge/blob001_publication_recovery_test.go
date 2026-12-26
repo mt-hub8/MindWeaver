@@ -392,7 +392,7 @@ func prepareBLOB001Sandbox(root, nonce string) error {
 	if err != nil {
 		return err
 	}
-	if err := errors.Join(vault.ValidateLocalDirectory(directory), verifyBLOB001SandboxHandle(directory, true)); err != nil {
+	if err := errors.Join(validateBLOB001SandboxDirectory(directory), verifyBLOB001SandboxHandle(directory, true)); err != nil {
 		_ = directory.Close()
 		return err
 	}
@@ -430,7 +430,7 @@ func claimBLOB001Sandbox(root, nonce string) (string, func(), bool) {
 	rootInfo, err := directory.Stat()
 	pathInfo, pathErr := os.Stat(root)
 	if err != nil || pathErr != nil || !os.SameFile(rootInfo, pathInfo) ||
-		vault.ValidateLocalDirectory(directory) != nil || verifyBLOB001SandboxHandle(directory, true) != nil {
+		validateBLOB001SandboxDirectory(directory) != nil || verifyBLOB001SandboxHandle(directory, true) != nil {
 		return fail()
 	}
 	capabilityPath := filepath.Join(root, blob001CapabilityName)

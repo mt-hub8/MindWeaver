@@ -26,20 +26,23 @@ if [ -z "$mw_go_root" ]; then
     exit 1
 fi
 
-mw_build_root=$(mktemp -d "${TMPDIR:-/tmp}/mindweaver-v2-build.XXXXXX")
+TMPDIR=$(CDPATH= cd -P -- "${TMPDIR:-/tmp}" && pwd -P)
+export TMPDIR
+mw_build_root=$(mktemp -d "$TMPDIR/mindweaver-v2-build.XXXXXX")
 trap 'rm -rf -- "$mw_build_root"' EXIT HUP INT TERM
 mkdir "$mw_build_root/gocache" "$mw_build_root/gotmp"
 
 export CGO_ENABLED=0
 export GO111MODULE=on
-export GOARCH=amd64
+# Run native tests here. The packaging gate in ci.ps1 is Windows amd64 only.
+export GOARCH=$("$mw_go" env GOHOSTARCH)
 export GOAMD64=v1
 export GOENV=off
 export GOEXPERIMENT=
 export GOFIPS140=off
 export GOFLAGS='-mod=readonly -trimpath -buildvcs=false'
 export GOCACHE="$mw_build_root/gocache"
-export GOOS=windows
+export GOOS=$("$mw_go" env GOHOSTOS)
 export GOTOOLCHAIN=local
 export GOTELEMETRY=off
 export GOTMPDIR="$mw_build_root/gotmp"
@@ -62,5 +65,4 @@ fi
 "$mw_go" mod verify
 "$mw_go" test -count=1 ./...
 "$mw_go" vet ./...
-"$mw_go" build -trimpath -buildvcs=false -o "$mw_build_root/mindweaver.exe" ./cmd/mindweaver
-"$mw_go" build -trimpath -buildvcs=false -o "$mw_build_root/mindweaver-pdf.exe" ./cmd/mindweaver-pdf
+"$mw_go" build -o "$mw_build_root/" ./cmd/mindweaver ./cmd/mindweaver-pdf

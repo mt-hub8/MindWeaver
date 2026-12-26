@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -80,9 +79,7 @@ type cliContract struct {
 }
 
 func TestPrepackageDualPEOutputBoundary(t *testing.T) {
-	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
-		t.Fatal("PREPACKAGE_OUTPUT_HOST_UNSUPPORTED")
-	}
+	requireWindowsPrepackage(t)
 	root := moduleRoot(t)
 	goTool := selectedGoTool(t)
 	environment, _ := moduleBuildEnvironment(t, goTool)
@@ -680,17 +677,20 @@ func requireSafeBoundaryError(t *testing.T, err error, forbidden, required strin
 	}
 }
 
-const expectedMindweaverHelp = `MindWeaver local workbench (Go rewrite)
+const expectedMindweaverHelp = `MindWeaver local context platform
 
 Usage:
   mindweaver
-  mindweaver serve [-config mindweaver.v1.json] [-vault ./vault] [-no-browser]
+  mindweaver serve [-config mindweaver.v1.json] [-context-dir ./contexts] [-assistant-config assistant.json] [-vault ./vault] [-no-browser]
+  mindweaver mcp -context-dir <absolute-directory> [-read-only | -model <name> [-ollama http://127.0.0.1:11434]]
   mindweaver version
   mindweaver config init  [-file mindweaver.v1.json] [-vault ./vault]
   mindweaver config check [-file mindweaver.v1.json]
   mindweaver recovery verify  -backup <backup-directory>
   mindweaver recovery restore -backup <backup-directory> -vault <new-vault-directory>
 
+MCP exposes only the specified project over stdio. Use the same context
+directory for serve and each client. Vault backups exclude project contexts.
 Recovery is a mutually exclusive startup mode. Backups are plaintext, and
 restore never overwrites or merges an existing Vault.
 `

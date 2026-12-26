@@ -610,7 +610,7 @@ func buildCommandSourceManifest(module, command string, entries []commandSourceE
 }
 
 func commandSourceManifestDigest(root, module, command string) (string, []byte, error) {
-	inventory, err := inspectCommandProduction(root, module, command, []string{"internal", "platform"}, []string{"docs", "openapi", "qualification", "release", "spikes", "testdata"})
+	inventory, err := inspectCommandProduction(root, module, command, []string{"internal", "platform"}, []string{"docs", "openapi", "qualification", "release", "testdata"})
 	if err != nil {
 		return "", nil, err
 	}

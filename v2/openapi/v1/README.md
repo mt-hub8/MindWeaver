@@ -170,8 +170,8 @@ the exact external module version and h1 set, so a MySQL/JDBC/Flyway module or
 any other undeclared dependency fails the contract. Target-aware inspection of
 the primary and nested Go modules is paired with an all-source package-clause
 scan (including Go-ignored dot, underscore, and `testdata` directories); both
-permit only the two shipped main packages and the two named
-qualification/spike helpers. `cmd/` itself cannot contain files or a third
+permit only the two shipped main packages and the three named
+qualification and browser helpers. `cmd/` itself cannot contain files or a third
 command.
 
 External modules with `mysql`, `mariadb`, `jdbc`, or `flyway` path segments are

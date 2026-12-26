@@ -196,9 +196,9 @@ func TestGoFuzzTargetClassifier(t *testing.T) {
 func TestReliabilityGoToolPrefersConfiguredIdentity(t *testing.T) {
 	configured := strings.TrimSpace(os.Getenv("MW_GO"))
 	if configured == "" {
-		configured = filepath.Join(runtime.GOROOT(), "bin", "go.exe")
+		configured = filepath.Join(runtime.GOROOT(), "bin", nativeExecutable("go"))
 	}
-	validated, err := validateReliabilityGoTool(configured, "go.exe")
+	validated, err := validateReliabilityGoTool(configured, nativeExecutable("go"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,12 +320,18 @@ func reliabilityModuleRoot(t *testing.T) string {
 	}
 }
 
+func nativeExecutable(name string) string {
+	if runtime.GOOS == "windows" {
+		return name + ".exe"
+	}
+	return name
+}
+
+// Fuzz targets must run on the host. The Windows packaging gate separately
+// pins its operating system, architecture and exact toolchain version.
 func reliabilityGoTool(t *testing.T) reliabilityToolchain {
 	t.Helper()
-	name := "go"
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
+	name := nativeExecutable("go")
 	candidate := strings.TrimSpace(os.Getenv("MW_GO"))
 	if candidate == "" {
 		candidate = filepath.Join(runtime.GOROOT(), "bin", name)
@@ -337,7 +343,7 @@ func reliabilityGoTool(t *testing.T) reliabilityToolchain {
 	command := exec.CommandContext(t.Context(), toolchain.goTool, "version")
 	command.Env = reliabilityModuleEnvironment(os.Environ(), toolchain)
 	output, err := command.Output()
-	if err != nil || strings.TrimSpace(string(output)) != "go version go1.27.0 windows/amd64" {
+	if err != nil || strings.TrimSpace(string(output)) != "go version go1.27.0 "+runtime.GOOS+"/"+runtime.GOARCH {
 		t.Fatal("frozen Go fuzz tool has an unsupported identity")
 	}
 	return toolchain
@@ -367,8 +373,8 @@ func validateReliabilityGoTool(candidate, executableName string) (reliabilityToo
 		return reliabilityToolchain{}, errors.New("Go executable does not belong to its inferred root")
 	}
 	for _, required := range []string{
-		filepath.Join(root, "bin", "gofmt.exe"),
-		filepath.Join(root, "pkg", "tool", "windows_amd64", "compile.exe"),
+		filepath.Join(root, "bin", nativeExecutable("gofmt")),
+		filepath.Join(root, "pkg", "tool", runtime.GOOS+"_"+runtime.GOARCH, nativeExecutable("compile")),
 		filepath.Join(root, "src", "runtime", "proc.go"),
 	} {
 		requiredInfo, requiredErr := os.Lstat(required)
@@ -392,10 +398,10 @@ func reliabilityModuleMode(t *testing.T, root string) string {
 
 func reliabilityModuleEnvironment(environment []string, toolchain reliabilityToolchain) []string {
 	overrides := map[string]string{
-		"CGO_ENABLED": "0", "GO111MODULE": "on", "GOARCH": "amd64",
+		"CGO_ENABLED": "0", "GO111MODULE": "on", "GOARCH": runtime.GOARCH,
 		"GOAMD64": "v1", "GOENV": "off", "GOEXPERIMENT": "",
 		"GOFIPS140": "off", "GOFLAGS": "-mod=readonly -trimpath -buildvcs=false",
-		"GOOS": "windows", "GOROOT": toolchain.goRoot,
+		"GOOS": runtime.GOOS, "GOROOT": toolchain.goRoot,
 		"GOTELEMETRY": "off", "GOTOOLCHAIN": "local",
 		"GOWORK": "off", "MW_GO": toolchain.goTool,
 	}

@@ -1,6 +1,23 @@
-# Current repository-local scratch and accidental legacy build output.
+# Workstation state and private development notes
+.DS_Store
+/.codex/
 /.codex-tmp/
-# Local MCP registration contains absolute paths for this workstation.
-/.codex/config.toml
 /.idea/
-/target/
+/labs/
+/docs/interview-*
+/docs/*.docx
+.env
+.env.*
+!.env.example
+*.tmp
+*.log
+__pycache__/
+*.py[cod]
+
+# Launching the executable from the repository root
+/.build/
+/dist/
+/contexts/
+/vault/
+/mindweaver.v1.json
+/assistant.json

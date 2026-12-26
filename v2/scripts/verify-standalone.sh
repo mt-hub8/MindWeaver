@@ -14,7 +14,9 @@ if [ -n "$(git -C "$mw_repository_root" status --porcelain=v1 --untracked-files=
     exit 1
 fi
 
-mw_extraction_root=$(mktemp -d "${TMPDIR:-/tmp}/mindweaver-v2-standalone.XXXXXX")
+TMPDIR=$(CDPATH= cd -P -- "${TMPDIR:-/tmp}" && pwd -P)
+export TMPDIR
+mw_extraction_root=$(mktemp -d "$TMPDIR/mindweaver-v2-standalone.XXXXXX")
 mw_standalone_root="$mw_extraction_root/source"
 mw_tree_entries="$mw_extraction_root/tree.entries"
 mw_tracked_unsorted="$mw_extraction_root/tracked.unsorted"

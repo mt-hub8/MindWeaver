@@ -7,6 +7,8 @@ import (
 	"os"
 	"unsafe"
 
+	"github.com/mt-hub8/MindWeaver/v2/internal/vault"
+
 	"golang.org/x/sys/windows"
 )
 
@@ -79,4 +81,8 @@ func verifyBLOB001SandboxHandle(file *os.File, directory bool) error {
 		return errors.New("BLOB001_SANDBOX_DACL_INVALID")
 	}
 	return nil
+}
+
+func validateBLOB001SandboxDirectory(dir *os.File) error {
+	return vault.ValidateLocalDirectory(dir)
 }

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"slices"
 	"sort"
@@ -157,7 +158,18 @@ var goRuntimeContract = runtimeContract{
 	},
 }
 
+// The two prepackaging checks run the PE files and validate the pinned
+// Windows toolchain and PowerShell schemas. Cross-builds run on every host
+// in qualification/production, along with the portable inventory checks here.
+func requireWindowsPrepackage(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS != "windows" || runtime.GOARCH != "amd64" {
+		t.Skip("prepackaging requires the Windows amd64 runner")
+	}
+}
+
 func TestPrepackageSupplyChainInputClosure(t *testing.T) {
+	requireWindowsPrepackage(t)
 	root := moduleRoot(t)
 	goTool := selectedGoTool(t)
 	environment, moduleCache := moduleBuildEnvironment(t, goTool)

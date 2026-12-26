@@ -154,7 +154,6 @@
     "evidenceOnlyMainPackages": [
       "qualification/pdf/adversarialprobe",
       "qualification/runtime/pdfblocker",
-      "spikes/sqlite/cmd/sqlite-spike",
       "tests/browser/runner"
     ],
     "excludedFileSuffixes": [
@@ -165,7 +164,6 @@
       "openapi",
       "qualification",
       "release",
-      "spikes",
       "testdata",
       "tests"
     ],

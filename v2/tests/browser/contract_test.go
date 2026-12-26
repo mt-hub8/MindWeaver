@@ -97,7 +97,10 @@ func TestApprovedArtifactDefaultBoundaryReverifiesThenReportsNextPlatformPrerequ
 		SourceRevision: testRevision, BundleRoot: bundle, Now: fixedClock(),
 	})
 	expected := BlockerProcessSandboxUnavailable
-	if processSandboxAvailable() {
+	if runtime.GOOS != "windows" {
+		// The non-Windows implementation rejects the artifact before launch.
+		expected = BlockerArtifactBundleInvalid
+	} else if processSandboxAvailable() {
 		expected = BlockerLaunchProfileNotApproved
 	}
 	assertBlocked(t, report, expected)
@@ -137,6 +140,9 @@ func TestArtifactBundleRejectsWrongBytesAndHardLinks(t *testing.T) {
 }
 
 func TestRetainedArtifactCapabilitiesRejectACLExpansionWriteAndReplacement(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("retained handles and ACL tests require Windows")
+	}
 	approval := testArtifactApproval()
 	bundle := writeArtifactBundle(t, approval)
 	artifacts, err := openApprovedArtifacts(approval, bundle)
