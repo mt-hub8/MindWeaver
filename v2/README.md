@@ -76,7 +76,7 @@ On macOS the workspace reports `backupAvailable: false`. Stop the service and al
 | `make test` | Uncached full suite with native fuzz targets, Mach-O build checks and dependency inventory |
 | `make test-mac-package` | Build and unpack the ZIP, check file names and digests, then start and cleanly stop twice under a disposable home |
 | `make test-codex` | Two temporary Codex threads explicitly call MCP tools. No model call is made. Set `MW_CODEX` for a custom executable. |
-| `make test-handoff` | Four ephemeral Codex sessions use a loopback Responses fixture. The test checks the installed commands before launching each turn with an isolated profile. Requires a Codex CLI with project hooks. |
+| `make test-handoff` | Six ephemeral Codex sessions use a loopback Responses fixture. The test checks installed commands before each turn, interrupts one test child and verifies recovery in a fresh session. Requires a Codex CLI with project hooks. |
 | `make verify` | Toolchain, formatting, module verification, full tests, vet and both binaries |
 | `make verify-standalone` | Repeat verification on the exact tracked files extracted by Git from a clean commit |
 

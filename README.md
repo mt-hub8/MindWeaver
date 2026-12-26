@@ -86,6 +86,6 @@ args = ["mcp", "-context-dir", "/absolute/path/to/project-contexts"]
 | `make verify` | 检查格式、模块、测试、vet 和双程序构建 |
 | `make verify-standalone` | 从干净提交导出源码，在独立目录重复验证 |
 | `make test-codex` | 在临时项目用两个 Codex 会话验证 MCP，无需模型推理 |
-| `make test-handoff` | 通过真实 Codex CLI 和本机模拟响应验证保存、恢复、完结和隐私跳过 |
+| `make test-handoff` | 通过真实 Codex CLI 和本机模拟响应验证保存、恢复、完结、隐私跳过和中断续接 |
 
 [维护与验证指南](v2/README.md) · [HTTP 接口](v2/openapi/v1/README.md) · [MCP 工具与权限](v2/MCP.md)
